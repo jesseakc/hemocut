@@ -13,10 +13,16 @@
   <img src="docs/assets/mobile-chat-plan.webp" width="250" alt="Hemocut mobile Director">
 </p>
 
+<p align="center">
+  <img src="docs/assets/desktop-export-4k.webp" width="560" alt="Hemocut 4K UHD 60 fps export panel">
+  <img src="docs/assets/mobile-export-4k.webp" width="190" alt="Hemocut mobile 4K 60 export panel">
+</p>
+
 > **Status: v0.1, early and honest.** This is a working vertical slice, not a finished CapCut replacement: video-only export, no audio mixing yet, no transitions or shape/import of 3D models beyond boxes and planes, and no login on the studio server. See [Roadmap](docs/roadmap.md).
 
 ## What it does today
 
+- **4K UHD at 60 fps, end to end** — new projects start at **3840×2160 · 60 fps** (720 frames for a 12 s cut). The timeline, timecode, preview, engine and MP4 export all run at 60 fps; exports are true 3840×2160 H.264 (High@5.2) frames rendered by the Blood engine. The demo project exports to a 12 s 4K60 MP4 in about **60 seconds** on the 12-core dev box, and the mobile-width preview held **60 fps** in testing. Existing projects can switch resolution/fps in **Projects → Current project** (2D offsets/keyframes are rescaled to keep the composition).
 - **Phone-first PWA** — installable, offline app shell, touch timeline, bottom-sheet inspector, 44px-friendly controls. On desktop the same app becomes a two-column edit bay.
 - **Blood engine** (`engine/`, compiled with Blood 0.0.23) — owns the project model, all edit operations, validation and **every exported frame**. Deterministic CPU compositor with:
   - layered gradient cards, images and video clips with pan/zoom/rotate/opacity keyframes,
@@ -25,7 +31,7 @@
   - strict atomic edits: an invalid plan changes nothing.
 - **AI Director on OpenCode Go** — talks to OpenCode Go's chat-completions models using *your* key. It reads the current project (and, with vision models, the current preview frame), replies with a short note plus a validated **edit plan**, and nothing changes until you tap **Apply plan**. Plans are executed by the Blood engine, so a bad model reply becomes an error, not a corrupt project.
 - **Zero-dependency studio server** (`studio/`, Node ≥ 20) — static PWA host, project store, ffmpeg media ingest/export, SSE proxy for OpenCode Go, usage meters, server-side key storage.
-- **Media in, MP4 out** — upload photos and videos (proxied locally at 640×360, 12 fps, up to 2 minutes), scrub a live browser preview, render PNG frames with the engine for comparison, export H.264 MP4 rendered by `hemocut-engine render-seq` and encoded by ffmpeg.
+- **Media in, MP4 out** — upload photos and videos (fast 640×360 / 12 fps proxies for editing, up to 2 minutes), scrub a live browser preview, render PNG frames with the engine for comparison, export H.264 MP4 rendered by `hemocut-engine render-seq` and encoded by ffmpeg. Originals are kept on the server: for exports, photos are re-read at export resolution and video clips are re-extracted from the original at the export frame rate/resolution for just the range you use, within a temp-disk budget (full → half-resolution → proxy fallback), then the temp frames are deleted. Exports report which clips were masters vs. proxies.
 
 Dark "night edit bay" UI, oxblood crimson on ink, Syne + IBM Plex, pixel-font titles, and a timeline that shows your 3D layer alongside footage and titles.
 
@@ -47,7 +53,7 @@ cd ../studio
 npm start                      # → http://127.0.0.1:8787
 ```
 
-Open the URL, and Hemocut creates your first project from the engine's demo template (3 tracks, 5 clips, 4 animated 3D objects).
+Open the URL, and Hemocut creates your first project from the engine's demo template — **4K UHD 3840×2160 at 60 fps** with 3 tracks, 5 clips and 4 animated 3D objects. The Export panel defaults to this native 4K60 master; pick 1080p/720p/360p or 30/24/12 fps for faster drafts.
 
 **Use it from your phone (same Wi-Fi):**
 
@@ -135,7 +141,7 @@ engine/                 Blood package "hemocut" (the compute core)
   font.blood            GENERATED bitmap font table (font8x8, public domain)
   template.blood        the starter demo project
   main.blood            CLI: apply, info, template, render, render-seq, version
-  engine_tests.blood    14 Blood tests (ops, validation, keyframes, PNG-less pixel assertions)
+  engine_tests.blood    15 Blood tests (ops, validation, keyframes, 4K render, pixel assertions)
 studio/                 Node server + PWA (no dependencies)
   server.mjs            HTTP API, SSE proxy, jobs, uploads, static PWA host
   lib/                  config, engine bridge, OpenCode Go client, Director, media/ffmpeg, projects
@@ -150,19 +156,25 @@ docs/                   architecture, engine, ai-director, phone, roadmap, asset
 ## Testing
 
 ```sh
-# Engine: 14 tests, plus check + lint (0 findings) and a release build
+# Engine: 15 tests, plus check + lint (0 findings) and a release build
 cd engine && blood test && blood check && blood lint
 
-# Studio: 20 tests (director parser, Go client with local stub, engine bridge, full server E2E with media + export)
+# Studio: 21 tests (director parser, Go client with stub, engine bridge, full server E2E with media, master export and a real 4K60 render)
 cd studio && npm test
 ```
 
-The server E2E test uploads a generated 1-second video, composes it with the engine, renders a PNG and exports an MP4 end to end using a local stub of the OpenCode Go API — no network or API key needed. A live smoke test of the real Go endpoint was also run during development (`/v1/models`, streaming chat with `deepseek-v4.1-flash`, `/v1/usage`, and a Director turn whose 6-op plan applied cleanly and rendered).
+The server E2E tests upload a generated 1-second video and an 800×600 photo, verify export-time master extraction and proxy fallback, compose with the engine, render a PNG, export an MP4, and run a **real 4K UHD 60 fps export** (30 frames, probed with ffprobe as H.264 3840×2160 @ 60/1) — all using a local stub of the OpenCode Go API, so no network or API key is needed. A live smoke test of the real Go endpoint was also run during development (`/v1/models`, streaming chat with `deepseek-v4.1-flash`, `/v1/usage`, and a Director turn whose 6-op plan applied cleanly and rendered).
+
+Measured on the development machine (12-core x86-64, Linux, Blood 0.0.23):
+- `hemocut-engine render 3840 2160` — demo frame in ~0.05 s (gradient fast path + affine bilinear sampler); full-frame proxy media frame in ~0.16 s.
+- 12 s demo exported at 3840×2160 · 60 fps → 720 frames, H.264 High@5.2, ~60 s total (engine + ffmpeg pipe), 2.1 MB.
+- Browser preview playback at 390×844 viewport: 60.4 fps average over 2.5 s; the headless desktop window averaged ~51 fps.
 
 ## Limits & security notes (v0.1)
 
-- **Video-only export.** Uploaded clips' audio is ignored; no audio tracks, music or mix yet.
-- **Proxies are small** (≤640×360, 12 fps) to keep the engine fast on CPU and phones. Photos get a single proxy frame. Videos are capped at 2 minutes. The engine can render up to 4096×4096, and export defaults to 720p/30 fps.
+- **Video-only export.** Uploaded clips' audio is ignored; no audio tracks, music or mix yet. H.264 only (no HEVC/AV1 yet); 4K60 uses H.264 High@5.2, which modern phones and desktops decode.
+- **Proxy edits, master exports.** Editing uses fast proxies (≤640×360, 12 fps; videos ≤2 minutes). Exports re-read photos and video clips from the kept originals into raw master frames at the export resolution and frame rate (for videos, only the clip's used range), limited by `BLOODCUT_MASTER_TMP_BUDGET_MB` (default 6144 MB): full-resolution tier first, then a half-resolution tier, then the proxy — each export's job status reports the plan. 4K60 is CPU-heavy: the 12 s demo (procedural 3D + titles) took ~60 s; real video clips add original-decoding/extraction time and storage, so long 4K60 clips may fall back to the half tier or proxy under the default budget. Exports cap at 3840×2160 and 60 fps; project documents can go up to 4096×4096 / 120 fps.
+- **Temp disk during export:** master frames live under `data/media/<project>/.export-<job>/` until the job ends and are removed afterwards (budgeted, not counted in the persistent total). Originals are kept beside proxies as `source` files (never served by the HTTP media route).
 - **No studio login.** Default bind is `127.0.0.1`. Binding to `0.0.0.0` exposes project edits, rendering and your Go allowance to anyone who can reach the port. Use a trusted LAN or a private overlay network; see [SECURITY.md](SECURITY.md).
 - **API key** lives only on the server (`data/config.json`, 0600, or env vars) and is never sent to the browser. Uploaded media and projects stay in `data/` on the machine running the studio.
 - **Blood is pre-alpha.** Built and tested with Blood `0.0.23` on Linux x86-64. The engine package pins that toolchain; expect small changes as Blood evolves. Nothing here is audited cryptography or hardened network code; OpenCode Go traffic is over TLS via Node's `fetch`, so Blood's pre-alpha TLS is not used.

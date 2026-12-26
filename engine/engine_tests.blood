@@ -40,8 +40,9 @@ test "template is valid and summarizes" {
     assert s.tracks == 3
     assert s.clips == 5
     assert s.objects == 4
-    assert s.total_frames == 360
+    assert s.total_frames == 720
     assert s.content_end_ms == 12000
+    assert p.width == 3840 && p.height == 2160 && p.fps == 60
 }
 
 test "project JSON round-trips through the engine types" {
@@ -50,6 +51,30 @@ test "project JSON round-trips through the engine types" {
     let back = std.json.decode<Project>(text)?
     validate(back)?
     assert std.json.encode(back) == text
+}
+
+test "a 4K UHD 60 fps frame renders at full size" {
+    provide { std.sys.Fs.Empty } {
+        let p = demo()
+        let buf = render_rgba(p, 3840, 2160, 3000, ".")?
+        assert buf.len() == 3840u64 * 2160u64 * 4u64
+        // Inside the intro card at t=3000ms: top-left is the intro gradient's top colour (#190a31).
+        let top = rgb_at(buf, 3840, 8, 4)
+        assert top.r > 20 && top.r < 40 && top.b > 35 && top.b < 60
+        // The 3D scene drew lit pixels in the centre region.
+        let lit = 0u64
+        for y in 900..1300u64 {
+            for x in 1700..2200u64 {
+                let c = rgb_at(buf, 3840, x, y)
+                if c.r > 150u8 { lit += 1u64 }
+            }
+        }
+        assert lit > 1000u64
+        // Output helpers scale with the frame: PPM header and RGB packing.
+        assert ppm_header(3840, 2160) == "P6\n3840 2160\n255\n"
+        let rgb = rgba_to_rgb(buf)
+        assert rgb.len() == 3840u64 * 2160u64 * 3u64
+    }
 }
 
 test "apply ops edit the timeline in order" {

@@ -1,6 +1,6 @@
 // Hemocut service worker: caches the app shell for offline launches and
 // installability. API calls and media always go to the network.
-const CACHE = 'hemocut-shell-v2'
+const CACHE = 'hemocut-shell-v3'
 const SHELL = [
   '/',
   '/index.html',

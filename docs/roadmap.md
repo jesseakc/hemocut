@@ -1,6 +1,6 @@
 # Roadmap
 
-Hemocut v0.1 is a complete *vertical slice*: phone PWA → Director plan → Blood engine validation/application → engine-rendered frames → MP4. The next milestones deepen the editor without diluting that contract (Blood owns edits and frames; AI proposes; the user approves).
+Hemocut v0.1 is a complete *vertical slice*: phone PWA → Director plan → Blood engine validation/application → engine-rendered frames → **4K UHD 60 fps MP4**. The next milestones deepen the editor without diluting that contract (Blood owns edits and frames; AI proposes; the user approves).
 
 ## Near term (v0.2)
 
@@ -23,7 +23,8 @@ Hemocut v0.1 is a complete *vertical slice*: phone PWA → Director plan → Blo
 
 - **On-device packaging**: Android app wrapper (TWA/WebView) with a bundled `android-arm64` engine build via JNI; Termux quick-start script; CI job cross-compiling the engine for Android ARM64.
 - **Hardware acceleration**: keep the CPU engine as the reference; add an optional GPU/WebGPU preview or native backend behind the same project/ops contract.
-- **Smarter media**: larger proxies when exporting 1080p (currently exports upsample the 640×360 proxy), optional PNG sequences, higher frame-rate proxies on demand, Range requests for long videos.
+- **Smarter master media**: currently 4K60 master frames are raw RGBA extracted per export into a temp workspace (large: ~25 MB per 4K frame; budgeted and cleaned up). Move to compressed intermediate master frames (e.g. JPEG/FFV1 decoders in Blood) or a streaming frame server so long 4K60 clips need far less temp disk and time; add per-clip quality overrides and a progress readout per clip.
+- **Encoders & containers**: optional HEVC (H.265) / AV1 and hardware encoders where available, PNG frame-sequence export, project archive export/import, and audio muxing at 4K60.
 - **Renderer parity tests**: golden-frame comparison between `render.js` and `engine/render.blood` (tolerance-based) in CI, driven by Playwright or a Canvas-free reference.
 
 ## Reliability, security, collaboration

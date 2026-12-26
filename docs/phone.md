@@ -25,14 +25,15 @@ Hemocut is built mobile-first: the same PWA is the primary editor, with a touch 
 - Landscape is supported at any width; in portrait the stage and timeline each get their own tab.
 - Timeline gestures: tap a clip to inspect, drag a clip to move it, drag its edges (when selected) to trim, drag it vertically onto another compatible track, drag the red playhead grip or scrub the ruler to seek, pinch/scroll the timeline horizontally, use the −/+ zoom buttons for finer cuts.
 - Auto-scroll follows the playhead during playback; pause to scroll freely.
-- A clip and audio/export decisions remain reviewable: exports are rendered on the server, so closing the phone screen does not cancel a running job (reopen Export to see it again while the job is in memory; finished files remain in `data/projects/<id>/exports/`).
+- **4K UHD 60 fps** is the default project format: the preview stays at 768 px wide on the phone (60 fps playback was measured at a 390×844 viewport) while exports render full 3840×2160 frames on the server. Export defaults to the project's native resolution/fps — pick 1080p or 720p (and 30/24/12 fps) in the Export sheet for quicker drafts. A 12 s procedural 4K60 demo takes about a minute on a 12-core desktop CPU; uploaded video in a 4K60 export is re-read from the original and takes longer.
+- Exports are rendered on the server, so closing the phone screen does not cancel a running job (reopen Export to see it again while the job is in memory; finished files remain in `data/projects/<id>/exports/`). 4K60 exports with uploaded video can temporarily use several GB on the **server's** disk for master frames (bounded by `BLOODCUT_MASTER_TMP_BUDGET_MB`, default 6144; cleaned up when the job ends).
 - Keep the server's ffmpeg installed for uploads and exports; without it you can still cut, animate and preview, but media import/export buttons explain what's missing.
 
 ## Path B — everything on the phone (experimental)
 
 Two building blocks exist, with different maturity:
 
-1. **Blood on Android.** [blood-android](https://github.com/jesseakc/blood-android) documents cross-compiling Blood programs to `android-arm64` with the Android NDK and running the compiler on-device. With the NDK you can build an Android ARM64 engine binary from this repo on a computer:
+1. **Blood on Android.** [blood-android](https://github.com/jesseakc/blood-android) documents cross-compiling Blood programs to `android-arm64` with the Android NDK and running the compiler on-device. With the NDK you can build an Android ARM64 engine binary from this repo on a computer (on-device 4K60 exports will be much slower than on a desktop — use 1080p/720p drafts on the phone and keep 4K60 masters for a server):
 
    ```sh
    cd engine

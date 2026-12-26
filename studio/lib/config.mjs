@@ -24,6 +24,11 @@ export function resolvePaths(env = process.env) {
     baseUrl: (env.BLOODCUT_OPENCODE_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
     port: Number(env.BLOODCUT_PORT || env.PORT || 8787),
     host: env.BLOODCUT_HOST || '127.0.0.1',
+    // Temp budget for export-time raw master frames (4K60 raw RGBA is ~25 MB per frame).
+    masterBudgetBytes: (() => {
+      const mb = Number(env.BLOODCUT_MASTER_TMP_BUDGET_MB ?? 6144)
+      return Number.isFinite(mb) && mb >= 0 ? Math.round(mb * 1024 * 1024) : 6144 * 1024 * 1024
+    })(),
   }
 }
 

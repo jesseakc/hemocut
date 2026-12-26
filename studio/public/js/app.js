@@ -10,6 +10,24 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
 const MIN_CLIP_MS = 100
 const MAX_DURATION_MS = 3_600_000
 const ZOOMS = [16, 20, 24, 30, 36, 44, 52, 60, 72, 88, 104, 128, 160, 192, 256, 320]
+const RES_PRESETS = [
+  { w: 3840, h: 2160, label: '4K UHD · 3840×2160' },
+  { w: 2560, h: 1440, label: 'QHD · 2560×1440' },
+  { w: 1920, h: 1080, label: 'Full HD · 1920×1080' },
+  { w: 1280, h: 720, label: 'HD · 1280×720' },
+  { w: 1080, h: 1920, label: 'Vertical 9:16 · 1080×1920' },
+  { w: 1080, h: 1080, label: 'Square · 1080×1080' },
+]
+const FPS_PRESETS = [24, 30, 60]
+const EXPORT_HEIGHTS = [
+  { h: 2160, label: '2160p · 4K UHD' },
+  { h: 1440, label: '1440p · QHD' },
+  { h: 1080, label: '1080p · Full HD' },
+  { h: 720, label: '720p · HD' },
+  { h: 540, label: '540p' },
+  { h: 360, label: '360p' },
+]
+const EXPORT_FPS = [60, 30, 24, 12]
 const CARD_PALETTES = [
   ['#1b0b32', '#43102f'],
   ['#06131f', '#12324a'],
@@ -115,6 +133,23 @@ function uid(prefix) {
 
 function icon(name, cls = '') {
   return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`
+}
+
+/** Keep 2D compositions in place when the project resolution changes: clip offsets and keys are pixels. */
+function rescaleProject2D(project, sx, sy) {
+  if (sx === 1 && sy === 1) return
+  const round = (v) => Math.round(v * 1000) / 1000
+  for (const track of project.tracks) {
+    for (const clip of track.clips) {
+      if (clip.kind === 'color') continue
+      clip.x = round((clip.x || 0) * sx)
+      clip.y = round((clip.y || 0) * sy)
+      for (const k of clip.keyframes || []) {
+        k.x = round((k.x || 0) * sx)
+        k.y = round((k.y || 0) * sy)
+      }
+    }
+  }
 }
 
 // ---------- project accessors ----------
@@ -2163,6 +2198,7 @@ function showModal({ eyebrow = 'HEMOCUT', title = '', body, type = 'modal' }) {
 function closeModal() {
   const modal = $('#modal')
   if (!state.modal && modal.hidden) return
+  const closingType = state.modal?.type
   state.modal = null
   modal.classList.remove('is-open')
   clearTimeout(modalHideTimer)
@@ -2172,7 +2208,7 @@ function closeModal() {
       $('#modal-body').innerHTML = ''
     }
   }, 220)
-  if (state.modal?.type === 'export') state.exportToken++ // stop updating a closed export modal (job keeps running server-side)
+  if (closingType === 'export') state.exportToken++ // stop updating a closed export modal (job keeps running server-side)
   maybeHideScrim()
   updateBodyLock()
 }
@@ -2664,13 +2700,24 @@ function openProjectsSheet() {
       <input class="text-input" id="new-project-name" type="text" maxlength="60" placeholder="e.g. Summer Drop" autocomplete="off">
       <button class="btn btn-primary" type="submit">Create</button>
     </form>
+    <p class="hint" style="margin:-4px 0 4px">New projects start at <strong>4K UHD · 60 fps</strong>. Change it under Current project any time.</p>
     <div class="sheet-section-title">Current project</div>
     <form class="project-form" id="project-form" autocomplete="off">
       <div class="field"><span>Project name</span><input id="pf-name" type="text" maxlength="80" value="${esc(p?.name || '')}"></div>
       <div class="field-row">
         <div class="field"><span>Duration (s)</span><input id="pf-duration" type="number" min="0.5" step="0.5" value="${trimNum((p?.duration_ms || 1000) / 1000, 1)}"></div>
-        <div class="field"><span>Frame rate</span><select id="pf-fps">${[12, 24, 25, 30, 60].map((f) => `<option value="${f}" ${p?.fps === f ? 'selected' : ''}>${f} fps</option>`).join('')}</select></div>
+        <div class="field"><span>Frame rate</span><select id="pf-fps">${[...new Set([...FPS_PRESETS, p?.fps || 60].filter(Boolean))].sort((a, b) => a - b).map((f) => `<option value="${f}" ${p?.fps === f ? 'selected' : ''}>${f} fps</option>`).join('')}</select></div>
       </div>
+      <div class="field"><span>Resolution</span>
+        <select id="pf-res">${(() => {
+          const cur = `${p?.width || 1920}x${p?.height || 1080}`
+          const has = RES_PRESETS.some((r) => `${r.w}x${r.h}` === cur)
+          const opts = RES_PRESETS.map((r) => `<option value="${r.w}x${r.h}" ${`${r.w}x${r.h}` === cur ? 'selected' : ''}>${r.label}</option>`)
+          if (!has) opts.unshift(`<option value="${cur}" selected>Current · ${p.width}×${p.height}</option>`)
+          return opts.join('')
+        })()}</select>
+      </div>
+      <p class="hint" id="pf-res-hint" style="margin:-4px 0 10px"></p>
       <div class="field"><span>Backdrop gradient (top → bottom)</span>
         <div class="color-row">
           <input type="color" id="pf-bg1" value="${esc(p?.background || '#0b0b14')}"><span class="hex-code" id="pf-bg1-code">${esc(p?.background || '#0b0b14')}</span>
@@ -2727,25 +2774,54 @@ function openProjectsSheet() {
   const pf = $('#project-form', body)
   const bg1 = $('#pf-bg1', body)
   const bg2 = $('#pf-bg2', body)
+  const resSel = $('#pf-res', body)
+  const fpsSel = $('#pf-fps', body)
+  const resHint = $('#pf-res-hint', body)
+  const updateResHint = () => {
+    const [rw, rh] = resSel.value.split('x').map(Number)
+    const changed = state.project && (rw !== state.project.width || rh !== state.project.height)
+    const fps = Number(fpsSel.value)
+    if (changed) {
+      resHint.textContent = 'Resolution change rescales 2D clip offsets and keyframes to keep your composition in place. 3D is resolution-independent.'
+    } else if (rw >= 3840 && rh >= 2160 && fps >= 60) {
+      resHint.textContent = '4K UHD at 60 fps: full master export runs the Blood engine at 3840×2160 for every frame.'
+    } else {
+      resHint.textContent = ''
+    }
+  }
+  resSel.addEventListener('change', updateResHint)
+  fpsSel.addEventListener('change', updateResHint)
+  updateResHint()
   bg1.addEventListener('input', () => { $('#pf-bg1-code', body).textContent = bg1.value })
   bg2.addEventListener('input', () => { $('#pf-bg2-code', body).textContent = bg2.value })
   pf.addEventListener('submit', async (e) => {
     e.preventDefault()
     if (!state.project) return
-    const next = structuredClone(state.project)
+    const current = state.project
+    const next = structuredClone(current)
     const name = $('#pf-name', body).value.trim() || 'Untitled'
     const seconds = Number($('#pf-duration', body).value)
-    const fps = Number($('#pf-fps', body).value)
+    const fps = Number(fpsSel.value)
+    const [rw, rh] = resSel.value.split('x').map(Number)
     if (!Number.isFinite(seconds) || seconds <= 0) {
       showToast('Duration must be at least 0.5 seconds', 'error')
       return
     }
+    if (!(rw >= 16 && rw <= 4096 && rh >= 16 && rh <= 4096)) {
+      showToast('Resolution is out of range', 'error')
+      return
+    }
+    if (rw !== current.width || rh !== current.height) {
+      rescaleProject2D(next, rw / current.width, rh / current.height)
+    }
     next.name = name
     next.duration_ms = clamp(Math.round(seconds * 1000), 500, MAX_DURATION_MS)
     next.fps = fps
+    next.width = rw
+    next.height = rh
     next.background = bg1.value
     next.background2 = bg2.value
-    const before = JSON.stringify(state.project)
+    const before = JSON.stringify(current)
     const btn = pf.querySelector('button[type=submit]')
     btn.disabled = true
     try {
@@ -2760,7 +2836,8 @@ function openProjectsSheet() {
       refreshAfterProjectChange({ inspector: true })
       updateSaveState()
       await refreshBody()
-      showToast('Project settings saved', 'ok')
+      showToast(`Saved · ${rw}×${rh} @ ${fps} fps`, 'ok')
+      updateResHint()
     } catch (err) {
       toastError(err)
     } finally {
@@ -3009,22 +3086,70 @@ async function openSettings() {
 
 // ---------- export & engine frame ----------
 
+function evenInt(n) {
+  return Math.max(2, Math.round(n / 2) * 2)
+}
+
+function mediaPlanSummary(job) {
+  const plan = job.mediaPlan || []
+  if (!plan.length) return ''
+  const masters = plan.filter((p) => p.quality === 'master')
+  const proxies = plan.filter((p) => p.quality === 'proxy')
+  const bits = []
+  if (masters.length) {
+    const res = [...new Set(masters.map((m) => `${m.width}×${m.height}`))].slice(0, 2).join(', ')
+    bits.push(`${masters.length} master${masters.length === 1 ? '' : 's'} (${res})`)
+  }
+  if (proxies.length) bits.push(`${proxies.length} proxy fallback${proxies.length === 1 ? '' : 's'}`)
+  return `Media: ${bits.join(' · ')}`
+}
+
+function paintExportJob(body, job) {
+  const progressEl = $('#ex-progress', body)
+  const barEl = $('#ex-bar', body)
+  const statusEl = $('#ex-status', body)
+  const resultEl = $('#ex-result', body)
+  const startBtn = $('#ex-start', body)
+  if (!progressEl || !barEl || !statusEl || !resultEl) return
+  const active = job.status === 'preparing' || job.status === 'running'
+  progressEl.hidden = false
+  const pct = Math.round((job.progress || 0) * 100)
+  barEl.style.width = `${pct}%`
+  if (active) {
+    const stage = job.stage || (job.status === 'preparing' ? 'Preparing media' : 'Rendering with the Blood engine')
+    statusEl.textContent = `${stage} · ${pct}% · ${job.width}×${job.height} @ ${job.fps} fps`
+    resultEl.hidden = true
+    resultEl.innerHTML = ''
+    if (startBtn) startBtn.disabled = true
+  } else if (job.status === 'done') {
+    const media = mediaPlanSummary(job)
+    statusEl.textContent = `Done · ${job.frames} frames · ${fmtBytes(job.bytes)}${media ? ' · ' + media : ''}`
+    resultEl.hidden = false
+    resultEl.innerHTML = `<a class="btn btn-primary" href="/api/jobs/${encodeURIComponent(job.id)}/file" download="${esc(job.filename || 'hemocut-export.mp4')}">${icon('export')}Download MP4</a><span class="mono">${esc(job.filename || '')} · ${fmtBytes(job.bytes)}</span>`
+    if (startBtn) startBtn.disabled = false
+  } else if (job.status === 'failed') {
+    statusEl.textContent = `Export failed: ${job.error || 'unknown error'}`
+    resultEl.hidden = false
+    resultEl.innerHTML = `<div class="export-error">${esc(job.error || 'Export failed')}</div>`
+    if (startBtn) startBtn.disabled = false
+  }
+}
+
 function openExport() {
   if (!state.project) return
   const p = state.project
   const pid = state.projectId
   const body = document.createElement('div')
-  const heights = [360, 540, 720, 1080]
-  const defaultH = heights.includes(p.height) ? p.height : p.height >= 1080 ? 720 : Math.min(720, Math.max(360, p.height))
-  const fpsOptions = [12, 24, 30].filter((f) => f <= 30)
-  const defaultFps = [30, 24, 12].find((f) => f <= p.fps) || 12
+  const presetHeights = EXPORT_HEIGHTS.map((x) => x.h)
+  const defaultH = presetHeights.includes(p.height) ? p.height : presetHeights.find((h) => h <= p.height) || 360
+  const defaultFps = EXPORT_FPS.find((f) => f <= p.fps) || 12
   body.innerHTML = `
     <section class="form-section">
       <h3>Export MP4</h3>
-      <p class="hint">Every frame is composited by the <strong>Blood engine</strong> (<code>hemocut-engine render-seq</code>) and encoded to H.264 by ffmpeg. ${esc(state.config?.tools?.ffmpeg ? 'Video only in v0 — audio tracks are on the roadmap.' : 'ffmpeg is missing on the server, so export is disabled.')}</p>
+      <p class="hint">Every frame is composited by the <strong>Blood engine</strong> (<code>hemocut-engine render-seq</code>) at the output resolution and encoded to H.264 by ffmpeg. ${esc(state.config?.tools?.ffmpeg ? 'Uploaded photos and videos are re-rendered from your originals for the export when the temp budget allows, otherwise their proxies are used. Video only in v0 — audio mixing is on the roadmap.' : 'ffmpeg is missing on the server, so export is disabled.')}</p>
       <div class="field-row">
-        <label class="field"><span>Height</span><select id="ex-height">${heights.map((h) => `<option value="${h}" ${h === defaultH ? 'selected' : ''}>${h}p</option>`).join('')}</select></label>
-        <label class="field"><span>Frame rate</span><select id="ex-fps">${fpsOptions.map((f) => `<option value="${f}" ${f === defaultFps ? 'selected' : ''}>${f} fps</option>`).join('')}</select></label>
+        <label class="field"><span>Resolution</span><select id="ex-height">${EXPORT_HEIGHTS.map((o) => `<option value="${o.h}" ${o.h === defaultH ? 'selected' : ''}>${o.label}</option>`).join('')}</select></label>
+        <label class="field"><span>Frame rate</span><select id="ex-fps">${EXPORT_FPS.map((f) => `<option value="${f}" ${f === defaultFps ? 'selected' : ''}>${f} fps</option>`).join('')}</select></label>
       </div>
       <p class="hint" id="ex-estimate"></p>
       <div class="inline-actions">
@@ -3039,67 +3164,44 @@ function openExport() {
   const fpsSel = $('#ex-fps', body)
   const startBtn = $('#ex-start', body)
   const estimate = () => {
-    const h = Number(heightSel.value)
+    let h = Number(heightSel.value)
     const fps = Number(fpsSel.value)
-    const w = evenInt((h * p.width) / p.height)
+    let w = evenInt((h * p.width) / p.height)
+    if (w > 3840) {
+      w = 3840
+      h = evenInt((w * p.height) / p.width)
+    }
     const frames = Math.max(1, Math.ceil((p.duration_ms * fps) / 1000))
-    $('#ex-estimate', body).textContent = `${w}×${h} · ${frames} frames · ${fmtSecs(p.duration_ms)}. Larger sizes and higher frame rates take longer.`
+    const heavy = h >= 1440 || fps > 30
+    const tag = h >= 2160 && fps > 30 ? '4K UHD at 60 fps master' : heavy ? 'high-resolution master' : 'fast render'
+    $('#ex-estimate', body).textContent = `${w}×${h} · ${frames} frames · ${fmtSecs(p.duration_ms)} · ${tag}. ${heavy ? 'The engine renders every frame at full resolution, so this can take a few minutes.' : ''}`
   }
   estimate()
   heightSel.addEventListener('change', estimate)
   fpsSel.addEventListener('change', estimate)
 
   const token = ++state.exportToken
-  const progressEl = $('#ex-progress', body)
-  const barEl = $('#ex-bar', body)
-  const statusEl = $('#ex-status', body)
-  const resultEl = $('#ex-result', body)
-
-  const paint = (job) => {
-    if (state.projectId !== pid || state.exportToken !== token) return
-    progressEl.hidden = false
-    const pct = Math.round((job.progress || 0) * 100)
-    barEl.style.width = `${pct}%`
-    if (job.status === 'running') {
-      statusEl.textContent = `Rendering ${pct}% · ${job.width}×${job.height} @ ${job.fps} fps${job.status === 'running' && pct === 0 ? ' · starting engine…' : ''}`
-      startBtn.disabled = true
-    } else if (job.status === 'done') {
-      statusEl.textContent = `Done · ${job.frames} frames · ${fmtBytes(job.bytes)}`
-      resultEl.hidden = false
-      resultEl.innerHTML = `<a class="btn btn-primary" href="/api/jobs/${encodeURIComponent(job.id)}/file" download="${esc(job.filename || 'hemocut-export.mp4')}">${icon('export')}Download MP4</a><span class="mono">${esc(job.filename || '')} · ${fmtBytes(job.bytes)}</span>`
-      startBtn.disabled = false
-    } else {
-      statusEl.textContent = `Export failed: ${job.error || 'unknown error'}`
-      resultEl.hidden = false
-      resultEl.innerHTML = `<div class="export-error">${esc(job.error || 'Export failed')}</div>`
-      startBtn.disabled = false
-    }
-  }
-
-  if (state.exportJob && state.exportJob.projectId === pid) {
-    paint(state.exportJob)
-    if (state.exportJob.status === 'running') pollExport(state.exportJob.id, token, body)
+  const activeJob = state.exportJob && state.exportJob.projectId === pid ? state.exportJob : null
+  if (activeJob) {
+    paintExportJob(body, activeJob)
+    if (activeJob.status === 'preparing' || activeJob.status === 'running') pollExport(activeJob.id, token, body)
   }
 
   startBtn.addEventListener('click', async () => {
     if (!state.project) return
     startBtn.disabled = true
-    resultEl.hidden = true
+    $('#ex-result', body).hidden = true
     try {
       if (state.playing) stop()
       const res = await api.startExport(pid, { height: Number(heightSel.value), fps: Number(fpsSel.value) })
       state.exportJob = res.job
-      paint(res.job)
+      paintExportJob(body, res.job)
       pollExport(res.job.id, token, body)
     } catch (err) {
       startBtn.disabled = false
       toastError(err)
     }
   })
-}
-
-function evenInt(n) {
-  return Math.max(2, Math.round(n / 2) * 2)
 }
 
 async function pollExport(jobId, token, body) {
@@ -3117,33 +3219,12 @@ async function pollExport(jobId, token, body) {
       return
     }
     if (state.exportJob && state.exportJob.id === jobId) state.exportJob = job
-    if (document.body.contains(body) && state.exportToken === token && state.modal?.type === 'export') {
-      const progressEl = $('#ex-progress', body)
-      const barEl = $('#ex-bar', body)
-      const statusEl = $('#ex-status', body)
-      const resultEl = $('#ex-result', body)
-      const startBtn = $('#ex-start', body)
-      if (progressEl) {
-        progressEl.hidden = false
-        const pct = Math.round((job.progress || 0) * 100)
-        barEl.style.width = `${pct}%`
-        if (job.status === 'running') {
-          statusEl.textContent = `Rendering ${pct}% · ${job.width}×${job.height} @ ${job.fps} fps`
-        } else if (job.status === 'done') {
-          statusEl.textContent = `Done · ${job.frames} frames · ${fmtBytes(job.bytes)}`
-          resultEl.hidden = false
-          resultEl.innerHTML = `<a class="btn btn-primary" href="/api/jobs/${encodeURIComponent(job.id)}/file" download="${esc(job.filename || 'hemocut-export.mp4')}">${icon('export')}Download MP4</a><span class="mono">${esc(job.filename || '')} · ${fmtBytes(job.bytes)}</span>`
-          if (startBtn) startBtn.disabled = false
-        } else {
-          statusEl.textContent = 'Export failed'
-          resultEl.hidden = false
-          resultEl.innerHTML = `<div class="export-error">${esc(job.error || 'Export failed')}</div>`
-          if (startBtn) startBtn.disabled = false
-        }
-      }
+    if (document.body.contains(body) && state.exportToken === token && state.modal?.type === 'export' && state.exportJob?.id === jobId) {
+      paintExportJob(body, job)
     }
-    if (job.status === 'running') setTimeout(tick, 500)
-    else if (job.status === 'done') {
+    if (job.status === 'preparing' || job.status === 'running') {
+      setTimeout(tick, 500)
+    } else if (job.status === 'done') {
       showToast('Export finished', 'ok')
       refreshUsage().catch(() => {})
     } else {

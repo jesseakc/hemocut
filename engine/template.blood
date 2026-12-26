@@ -1,5 +1,5 @@
-/// The starter project: a 12 second promo with two gradient cards, animated
-/// title text, and a small lit 3D scene.
+/// The starter project: a 12 second 4K UHD 60 fps promo with two gradient cards,
+/// animated title text, and a small lit 3D scene.
 namespace hemocut
 
 fn spin_key(t_ms: u64, y: f64, ry: f64, rx: f64, x: f64) -> ObjectKey {
@@ -38,13 +38,13 @@ pub fn demo() -> Project {
         dur_ms: 3800
         text: "HEMOCUT"
         color: "#ffffff"
-        y: -300.0
+        y: -600.0
         scale: 5.5
         keyframes: [
-            ClipKey { t_ms: 0, y: -330.0, scale: 4.4, opacity: 0.0 },
-            ClipKey { t_ms: 500, y: -300.0, scale: 5.5, opacity: 1.0 },
-            ClipKey { t_ms: 2900, y: -300.0, scale: 5.5, opacity: 1.0 },
-            ClipKey { t_ms: 3800, y: -270.0, scale: 6.2, opacity: 0.0 },
+            ClipKey { t_ms: 0, y: -660.0, scale: 4.4, opacity: 0.0 },
+            ClipKey { t_ms: 500, y: -600.0, scale: 5.5, opacity: 1.0 },
+            ClipKey { t_ms: 2900, y: -600.0, scale: 5.5, opacity: 1.0 },
+            ClipKey { t_ms: 3800, y: -540.0, scale: 6.2, opacity: 0.0 },
         ]
     }
     let tag = Clip {
@@ -55,13 +55,13 @@ pub fn demo() -> Project {
         dur_ms: 6200
         text: "CUT - DIRECT - RENDER"
         color: "#22d3ee"
-        y: 390.0
+        y: 780.0
         scale: 1.5
         keyframes: [
-            ClipKey { t_ms: 0, y: 390.0, scale: 1.5, opacity: 0.0 },
-            ClipKey { t_ms: 450, y: 390.0, scale: 1.5, opacity: 1.0 },
-            ClipKey { t_ms: 5700, y: 390.0, scale: 1.5, opacity: 1.0 },
-            ClipKey { t_ms: 6200, y: 390.0, scale: 1.5, opacity: 0.0 },
+            ClipKey { t_ms: 0, y: 780.0, scale: 1.5, opacity: 0.0 },
+            ClipKey { t_ms: 450, y: 780.0, scale: 1.5, opacity: 1.0 },
+            ClipKey { t_ms: 5700, y: 780.0, scale: 1.5, opacity: 1.0 },
+            ClipKey { t_ms: 6200, y: 780.0, scale: 1.5, opacity: 0.0 },
         ]
     }
     let hint = Clip {
@@ -72,13 +72,13 @@ pub fn demo() -> Project {
         dur_ms: 5200
         text: "AI VIDEO + 3D FROM YOUR PHONE"
         color: "#a5b4fc"
-        y: 250.0
+        y: 500.0
         scale: 1.15
         keyframes: [
-            ClipKey { t_ms: 0, y: 250.0, scale: 1.15, opacity: 0.0 },
-            ClipKey { t_ms: 500, y: 250.0, scale: 1.15, opacity: 0.9 },
-            ClipKey { t_ms: 4700, y: 250.0, scale: 1.15, opacity: 0.9 },
-            ClipKey { t_ms: 5200, y: 250.0, scale: 1.15, opacity: 0.0 },
+            ClipKey { t_ms: 0, y: 500.0, scale: 1.15, opacity: 0.0 },
+            ClipKey { t_ms: 500, y: 500.0, scale: 1.15, opacity: 0.9 },
+            ClipKey { t_ms: 4700, y: 500.0, scale: 1.15, opacity: 0.9 },
+            ClipKey { t_ms: 5200, y: 500.0, scale: 1.15, opacity: 0.0 },
         ]
     }
 
@@ -167,9 +167,9 @@ pub fn demo() -> Project {
 
     Project {
         name: "Hemo Demo"
-        fps: 30
-        width: 1920
-        height: 1080
+        fps: 60
+        width: 3840
+        height: 2160
         duration_ms: 12_000
         background: "#070711"
         background2: "#1b1236"

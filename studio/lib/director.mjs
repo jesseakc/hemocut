@@ -8,7 +8,7 @@ OPS (field names are exact; unknown fields are ignored; omitted optional fields 
 - {"op":"remove_track","track":"t1"} (removes its clips too)
 - {"op":"add_clip","track":"t1","kind":"color"|"image"|"video"|"text","id":"optional_id","name":"...","at_ms":START,"dur_ms":LEN,"text":"...","color":"#rrggbb","color2":"#rrggbb","x":px,"y":px,"scale":n,"rotation":deg,"opacity":0..1}
   * color: full-frame vertical gradient from color (top) to color2 (bottom); ignore x/y/scale/rotation.
-  * text: bitmap-font overlay drawn in color. x,y = offset in project pixels from frame centre (x right, y down). scale: glyph cell = round(scale * frameHeight / 360), so scale ~5-6 is a big 1080p title, ~1.2-1.8 a caption. rotation is ignored for text. Use "\\n" for line breaks.
+  * text: bitmap-font overlay drawn in color. x,y = offset in PROJECT PIXELS from frame centre (x right, y down). Projects are often 4K UHD (3840×2160; see the project JSON), so scale offsets to the frame: a top title is around y ≈ -0.18 × height (-390 on 4K 16:9, -195 on 1080p), a lower third around y ≈ +0.3 × height, and a centred title y = 0. scale is resolution-independent: glyph cell = round(scale * frameHeight / 360), so scale 4-6 is a big title and 1.2-1.8 a caption. rotation is ignored for text. Use "\\n" for line breaks.
   * image/video: full-frame media with pan/zoom/rotate. Copy src, src_kind, src_w, src_h, src_fps, src_frames from the MEDIA list (for image src_fps=0). trim_in_ms offsets into the source.
 - {"op":"remove_clip","clip":"c2"}
 - {"op":"split_clip","clip":"c2","at_ms":PROJECT_TIME} (must be strictly inside the clip; creates a second clip with a new id)
@@ -29,7 +29,7 @@ OPS (field names are exact; unknown fields are ignored; omitted optional fields 
 - {"op":"set_camera","x":n,"y":n,"z":n,"rx":deg,"ry":deg,"fov":deg} (fov is vertical, 10..120)
 
 RULES:
-- Project times are integer milliseconds (at_ms, dur_ms, start_ms). Clips must stay within duration_ms; adding or moving a clip grows duration_ms automatically.
+- Project times are integer milliseconds (at_ms, dur_ms, start_ms); they do not depend on fps. Read width, height and fps from the project JSON — the starter template is 4K UHD (3840×2160) at 60 fps, while older or custom projects may be 1080p or vertical. Clips must stay within duration_ms; adding or moving a clip grows duration_ms automatically.
 - Clips on the SAME track must not overlap in time. To place a title over existing footage or text, put it on another track: add a new overlay track with an explicit id (e.g. "t_ai_title") or reuse a free existing track. Keyframes do not affect overlap. Use add_clip's at_ms as the start time and dur_ms as the length.
 - A keyframe's at_ms is ABSOLUTE project time. Internally keys are relative to the clip/object start.
 - Once a clip or object has ANY keyframes, its base transform is ignored and the keyframes fully define its pose. Keyframes ease with smoothstep and clamp outside their time range. Always include the fields you want in keys (key ops fill omitted fields from the sampled pose).
@@ -51,10 +51,10 @@ The block must contain only that JSON object (an "ops" array, at most 24 ops). N
 `
 
 const EXAMPLE = `
-EXAMPLE (fade a title in and out):
+EXAMPLE (fade a title in and out on a 4K UHD 16:9 project; on a 1920×1080 project use y:-195 and otherwise the same plan):
 {"ops":[
   {"op":"add_track","kind":"overlay","name":"Titles","id":"t_titles"},
-  {"op":"add_clip","track":"t_titles","kind":"text","id":"c_title","text":"SUMMER CUT","at_ms":500,"dur_ms":2500,"x":0,"y":-240,"scale":5,"color":"#ffffff"},
+  {"op":"add_clip","track":"t_titles","kind":"text","id":"c_title","text":"SUMMER CUT","at_ms":500,"dur_ms":2500,"x":0,"y":-390,"scale":5,"color":"#ffffff"},
   {"op":"key_clip","clip":"c_title","at_ms":500,"opacity":0},
   {"op":"key_clip","clip":"c_title","at_ms":900,"opacity":1},
   {"op":"key_clip","clip":"c_title","at_ms":2600,"opacity":1},

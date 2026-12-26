@@ -21,11 +21,15 @@ data/
     exports/<j_id>.mp4             finished exports (served by job id)
   media/<p_id>/<m_id>/
     meta.json                      { id, kind, name, width, height, fps, frames, durationMs, ... }
-    00000.rgba ...                 raw RGBA proxy frames read by the engine
+    source                         the original upload, kept for high-resolution export masters
+    00000.rgba ...                 raw RGBA proxy frames read by the engine while editing
     00000.jpg  ...                 preview frames for the browser
     poster.jpg                     timeline thumbnail + still source for images
   media/<p_id>/.uploads/           transient upload temp files (cleaned per upload)
+  media/<p_id>/.export-<j_id>/     per-export workspace: <alias>/ symlinks or master raw frames (deleted when the job ends)
 ```
+
+`source` is never exposed by an HTTP route (the media route only serves `poster.jpg` and `NNNNN.jpg`).
 
 `<p_id>` matches `^p_[a-z0-9]{6,16}$`, `<m_id>` `^m_[a-z0-9]{4,16}$`. Media ids are the only media path component in engine documents (`clip.src`), validated as `[a-z0-9_-]{1,64}`, so an engine document cannot point the engine outside the project's media directory.
 
@@ -93,17 +97,36 @@ Secrets never appear in API responses, logs, or the repository. Only `config.jso
 
 Limits enforced in v0.1: 512 MB uploads, 120 s videos, proxies ≤640×360, images ≤100 MP.
 
-### Export pipeline
+### Export pipeline (4K UHD / 60 fps ready)
 
-`POST /api/projects/:id/export { height, fps }` → default `height = min(720, project.height)`, width derived from the project aspect (≤1920, even), `fps = min(project.fps, 30)`.
+`POST /api/projects/:id/export { height?, fps?, mediaQuality? }`
+
+- `height`: 128–2160, default `min(2160, project.height)` (a 4K project defaults to 2160p).
+- `fps`: 1–60, default `min(project.fps, 60)` (a 60 fps project defaults to 60).
+- `width`: derived from the project aspect, forced even, capped at 3840 (if capped, height is recomputed; max output is 3840×2160).
+- `mediaQuality`: `auto` (default) or `proxy`.
+
+Jobs move through two phases (`job.status`: `preparing` → `running` → `done`/`failed`; `job.stage` is human text; `job.progress` is 0–1):
 
 ```
-hemocut-engine render-seq W H FPS 0 COUNT mediaRoot  ──PPM stream──▶  ffmpeg image2pipe → libx264 → MP4
-                                                          │
-                                               job.progress = bytes / expected
+1. prepareExportMedia()   status "preparing"   progress 0 → 0.10
+   ├─ photos  : extract one master RGBA frame from <media>/source at fitWithin(source, export W×H) (≤3840×2160)
+   ├─ videos  : extract raw RGBA frames from <media>/source for [trim_in, trim_in+dur) at the export fps
+   │            full tier = fitWithin(source, export W×H); half tier = half those dimensions; or proxy
+   │            chosen by the temp byte budget BLOODCUT_MASTER_TMP_BUDGET_MB (default 6144 MB)
+   └─ every clip gets an alias src "xN" under media/<pid>/.export-<jobId>/ (symlink to the proxy dir,
+      symlink to an image master dir, or a real dir with extracted master frames). The export project
+      clone carries matching src_w/src_h/src_frames/src_fps/trim_in_ms; the stored project is untouched.
+2. exportVideo()          status "running"     progress 0.10 → 1.0
+   hemocut-engine render-seq W H FPS 0 COUNT exportRoot ──PPM stream──▶ ffmpeg image2pipe → libx264 → MP4
+3. cleanup                remove .export-<jobId>/ (masters + links)
 ```
 
-Output is H.264 (`yuv420p`, `veryfast`, CRF 20, `+faststart`), video-only. Jobs live in server memory (max ~80) while files stay under `data/projects/<id>/exports/`.
+`job.mediaPlan` reports, per media clip, `quality: "master"|"proxy"`, effective `width`/`height`, `fps`, extracted `frames` and a `reason` for proxy fallbacks. Extraction failures fall back to the next tier/proxy rather than failing the export. The master workspace is always removed in `finally`.
+
+Output is H.264 High profile (`yuv420p`, `veryfast`, CRF 20, `+faststart`, level selected by x264; 4K60 uses level 5.2), video-only. Jobs live in server memory (max ~80) while files stay under `data/projects/<id>/exports/`.
+
+Validation example (dev box, 12-core x86-64): the stock 12 s 4K60 demo exported 720 frames to a 3840×2160 H.264 High@5.2 MP4 in ~60 s; a 0.5 s 4K60 engine test exports 30 frames inside the automated test suite.
 
 ## Preview vs. engine renderer
 
@@ -132,6 +155,7 @@ Canvas preview resolution is 768 px wide (height derived from the project aspect
 - `state.project` is the live document; the server copy is authoritative after every save/apply.
 - **Structural edits and AI plans** go through `/apply` (engine-generated ids for splits, explicit `c_ui_*`/`t_ui_*` ids for user actions, `c_ai_*` ids from the Director).
 - **Continuous edits** (sliders, colour pickers, typing, timeline drags, trim) mutate a local clone for instant preview and persist via `PUT /api/projects/:id`; a gesture pushes one undo snapshot and schedules one debounced save. Invalid saves roll the client back to the last server-confirmed JSON.
+- **Project settings** (Projects sheet) edit name, duration, resolution preset, fps (24/30/60), and backdrop gradient. Changing resolution rescales every 2D clip's base `x/y` and keyframe `x/y` by `newW/oldW`, `newH/oldH` so existing compositions stay put; 3D is resolution-independent. New projects come from the engine template at 3840×2160 @ 60 fps.
 - **Keyed items**: moving a slider on a clip/object that already has keyframes upserts a key at the playhead locally and sends `key_clip` / `key_object` on release.
 - **Timeline rules**: clips on one track may not overlap. Adding text, cards or media picks the first compatible track with a free gap, otherwise adds a new track in the same plan. Dragging onto another track is allowed only between compatible kinds (text ↔ overlay, media/colour ↔ video); conflicting drops are rejected client-side and by the engine.
 - **Undo/redo** keeps up to 40 JSON snapshots locally; applying a snapshot saves it back through the engine validator.
@@ -147,7 +171,8 @@ Canvas preview resolution is 768 px wide (height derived from the project aspect
 | Go 401/402/403/429/5xx | Mapped message as SSE `error` or JSON; no partial assistant plan is applied |
 | Go unreachable | Model list falls back to the bundled snapshot; chat reports a connection error |
 | Browser disconnect mid-chat | Upstream request aborted; no stray work |
-| Export failure | Job status `failed` with ffmpeg/engine stderr tail |
+| Export failure | Job status `failed` with ffmpeg/engine stderr tail; `.export-<id>` workspace cleaned |
+| Master extraction fails / budget too small | That clip drops to the half tier or proxy; job continues and `mediaPlan[].reason` explains why |
 
 ## Deliberate non-goals for v0.1
 

@@ -31,7 +31,7 @@ Only **OpenAI chat-completions** models are wired up. From the December 2026 cat
 The system prompt (built fresh every turn by `studio/lib/director.mjs`) contains:
 
 1. Role: "Hemocut Director, a senior video editor and 3D motion designer embedded in a mobile video + 3D editor."
-2. The op reference: every op with its fields, coordinate conventions, keyframe semantics, the no-overlap rule, and an example fade plan.
+2. The op reference: every op with its fields, coordinate conventions, keyframe semantics, the no-overlap rule, and an example fade plan. It tells the model to read `width`/`height`/`fps` from the project JSON (starter projects are 4K UHD 60 fps; others may be 1080p or vertical) and that text `x/y` offsets are in project pixels — e.g. a top title sits near `y ≈ -0.18 × height` (−390 on 4K 16:9, −195 on 1080p), a lower third near `+0.3 × height` — while text `scale` is resolution-independent (4–6 for titles, 1.2–1.8 for captions). Timing stays in integer milliseconds regardless of fps.
 3. Reply format rules: 1–2 short sentences of plain text, plus **at most one** fenced ```plan``` block containing `{"ops": [...]}` (≤24 requested, server accepts up to 64); no comments/trailing commas; omit the block when no edit is needed.
 4. The current **project JSON** (complete document) and a compact **media library** list (`id, name, kind, src_w, src_h, src_fps, src_frames, duration_ms`) so it can add uploaded media.
 5. Optional vision input: when the selected model accepts images and **Frame** is enabled, the current preview canvas is sent as a JPEG (`data:image/jpeg;base64,…`) alongside the user's text. The browser caps it at 2.5 MB; the server validates the data-URL prefix and size; non-vision models silently skip it (`imageAttached: false`).
@@ -40,7 +40,7 @@ Conversation history is kept in the browser (last 8 user/assistant turns, assist
 
 ### Live example
 
-Prompt: *"Add a bold title that says LIVE FROM THE PHONE with a quick fade in and out near the start. Keep the existing look."* — `deepseek-v4.1-flash` replied in ~5 s with:
+Prompt: *"Add a bold title that says LIVE FROM THE PHONE with a quick fade in and out near the start. Keep the existing look."* — on the 1080p template used for this run, `deepseek-v4.1-flash` replied in ~5 s with:
 
 ```json
 {"ops":[
@@ -53,7 +53,7 @@ Prompt: *"Add a bold title that says LIVE FROM THE PHONE with a quick fade in an
 ]}
 ```
 
-The engine applied all six ops in one step (tracks 3 → 4, clips 5 → 6) and rendered the new title with the 3D scene beneath it.
+The engine applied all six ops in one step (tracks 3 → 4, clips 5 → 6) and rendered the new title with the 3D scene beneath it. (On today's 4K UHD 60 fps template the prompt guides the model to double pixel offsets such as `y` while keeping `scale` the same.)
 
 ## Reply parsing (`extractPlan`)
 

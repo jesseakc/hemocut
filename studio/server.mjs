@@ -3,7 +3,7 @@
 // The Blood engine binary owns project validation, edit application and rendering;
 // this server owns transport, storage, media I/O (ffmpeg) and the OpenCode Go proxy.
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, openSync, closeSync, writeSync, unlinkSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, openSync, closeSync, writeSync, unlinkSync, statSync, renameSync } from 'node:fs'
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { extname, join, resolve, sep } from 'node:path'
@@ -13,7 +13,7 @@ import { createConfigStore, resolvePaths, DEFAULT_MODEL } from './lib/config.mjs
 import { createEngine } from './lib/engine.mjs'
 import { chatStream, fetchModels, fetchUsage } from './lib/opencode-go.mjs'
 import { buildMessages, extractPlan, stripPlanBlock } from './lib/director.mjs'
-import { checkTool, exportVideo, importMedia, ppmToPng } from './lib/media.mjs'
+import { checkTool, exportVideo, importMedia, ppmToPng, prepareExportMedia } from './lib/media.mjs'
 import { createProjectStore, MEDIA_ID_RE, PROJECT_ID_RE } from './lib/projects.mjs'
 
 export const VERSION = '0.1.0'
@@ -180,6 +180,7 @@ export function createApp(options = {}) {
       id: job.id,
       projectId: job.projectId,
       status: job.status,
+      stage: job.stage || null,
       progress: Math.round(job.progress * 1000) / 1000,
       error: job.error || null,
       filename: job.filename || null,
@@ -188,6 +189,7 @@ export function createApp(options = {}) {
       fps: job.fps,
       frames: job.frames,
       bytes: job.bytes || null,
+      mediaPlan: job.mediaPlan || [],
       createdAt: job.createdAt,
       url: job.status === 'done' ? `/api/jobs/${job.id}/file` : null,
     }
@@ -253,6 +255,12 @@ export function createApp(options = {}) {
         id,
         mediaRoot: base,
       })
+      // Keep the original upload beside its proxies so exports can extract high-resolution masters.
+      try {
+        renameSync(tmp, join(store.mediaDirFor(projectId), media.id, 'source'))
+      } catch {
+        // Without the original the proxy is still usable; exports simply fall back to it.
+      }
       sendJson(res, 201, { media })
     } finally {
       try { unlinkSync(tmp) } catch {}
@@ -338,20 +346,22 @@ export function createApp(options = {}) {
     const body = await readJson(req)
     const t = await tools()
     if (!t.ffmpeg) throw new HttpError(503, 'ffmpeg is required for export', 'no_ffmpeg')
-    const fps = clampInt(body.fps, 1, 60, Math.min(project.fps, 30))
-    let height = clampInt(body.height, 128, 1080, Math.min(720, project.height))
+    const fps = clampInt(body.fps, 1, 60, Math.min(project.fps, 60))
+    let height = clampInt(body.height, 128, 2160, Math.min(2160, Math.max(128, project.height)))
     let width = even((height * project.width) / project.height)
-    if (width > 1920) {
-      width = 1920
+    if (width > 3840) {
+      width = 3840
       height = even((width * project.height) / project.width)
     }
+    const mediaMode = body.mediaQuality === 'proxy' ? 'proxy' : 'auto'
     const id = 'j_' + randomBytes(5).toString('hex')
     const dir = store.exportsDir(projectId)
     const file = join(dir, `${id}.mp4`)
     const job = {
       id,
       projectId,
-      status: 'running',
+      status: 'preparing',
+      stage: 'Preparing media',
       progress: 0,
       error: null,
       file,
@@ -361,39 +371,65 @@ export function createApp(options = {}) {
       fps,
       frames: Math.max(1, Math.ceil((project.duration_ms * fps) / 1000)),
       bytes: null,
+      mediaPlan: [],
       createdAt: new Date().toISOString(),
     }
     jobs.set(id, job)
     if (jobs.size > 80) {
       for (const [key, old] of jobs) {
         if (jobs.size <= 60) break
-        if (old.status !== 'running') jobs.delete(key)
+        if (old.status !== 'running' && old.status !== 'preparing') jobs.delete(key)
       }
     }
-    exportVideo({
-      engine,
-      ffmpegPath: paths.ffmpegPath,
-      project,
-      mediaRoot: store.mediaDirFor(projectId),
-      outPath: file,
-      width,
-      height,
-      fps,
-      onProgress: (p) => {
-        job.progress = p
-      },
-    }).then(
-      (info) => {
+    const mediaRoot = store.mediaDirFor(projectId)
+    ;(async () => {
+      let prepared = null
+      try {
+        prepared = await prepareExportMedia({
+          ffmpegPath: paths.ffmpegPath,
+          project,
+          mediaRoot,
+          width,
+          height,
+          fps,
+          jobId: id,
+          budgetBytes: paths.masterBudgetBytes,
+          mode: mediaMode,
+          onProgress: (p) => {
+            job.progress = p * 0.1
+            job.stage = 'Preparing media'
+          },
+        })
+        job.mediaPlan = prepared.plan
+        job.status = 'running'
+        job.stage = 'Rendering with the Blood engine'
+        await exportVideo({
+          engine,
+          ffmpegPath: paths.ffmpegPath,
+          project: prepared.exportProject,
+          mediaRoot: prepared.mediaRoot,
+          outPath: file,
+          width,
+          height,
+          fps,
+          onProgress: (p) => {
+            job.progress = 0.1 + p * 0.9
+            if (p >= 1) job.stage = 'Finalising MP4'
+          },
+        })
         job.status = 'done'
         job.progress = 1
+        job.stage = 'Done'
         job.bytes = existsSync(file) ? statSync(file).size : null
-        job.frames = info.frames
-      },
-      (err) => {
+        job.mediaPlan = prepared.plan
+      } catch (err) {
         job.status = 'failed'
+        job.stage = 'Failed'
         job.error = err?.message || 'Export failed'
-      },
-    )
+      } finally {
+        try { prepared?.cleanup?.() } catch {}
+      }
+    })()
     sendJson(res, 202, { job: publicJob(job) })
   }
 

@@ -64,9 +64,9 @@ fn blend_px(mut buf: Vec<u8>, at: u64, r: f64, g: f64, b: f64, a: f64) {
         return
     }
     if a >= 1.0 {
-        buf[at] = clamp_f(r, 0.0, 255.0).to_u8()
-        buf[at + 1u64] = clamp_f(g, 0.0, 255.0).to_u8()
-        buf[at + 2u64] = clamp_f(b, 0.0, 255.0).to_u8()
+        buf[at] = (clamp_f(r, 0.0, 255.0) + 0.5).floor().to_u8()
+        buf[at + 1u64] = (clamp_f(g, 0.0, 255.0) + 0.5).floor().to_u8()
+        buf[at + 2u64] = (clamp_f(b, 0.0, 255.0) + 0.5).floor().to_u8()
         buf[at + 3u64] = 255u8
         return
     }
@@ -84,6 +84,25 @@ fn blend_px(mut buf: Vec<u8>, at: u64, r: f64, g: f64, b: f64, a: f64) {
 fn fill_gradient(mut buf: Vec<u8>, w: u64, h: u64, top: Rgb, bottom: Rgb, alpha: f64) {
     let a = clamp01(alpha)
     if a <= 0.0 {
+        return
+    }
+    if a >= 1.0 {
+        // Opaque fast path: resolve the row colour once, then fill straight bytes.
+        let denom = if h > 1u64 { (h - 1u64).to_f64() } else { 1.0 }
+        for y in 0..h {
+            let f = if h > 1u64 { y.to_f64() / denom } else { 0.0 }
+            let r = clamp_f(lerp(top.r.to_f64(), bottom.r.to_f64(), f), 0.0, 255.0).to_u8()
+            let g = clamp_f(lerp(top.g.to_f64(), bottom.g.to_f64(), f), 0.0, 255.0).to_u8()
+            let b = clamp_f(lerp(top.b.to_f64(), bottom.b.to_f64(), f), 0.0, 255.0).to_u8()
+            let row = y * w * 4u64
+            for x in 0..w {
+                let at = row + x * 4u64
+                buf[at] = r
+                buf[at + 1u64] = g
+                buf[at + 2u64] = b
+                buf[at + 3u64] = 255u8
+            }
+        }
         return
     }
     for y in 0..h {
@@ -511,6 +530,8 @@ fn draw_media(
     let sn = rot.sin()
     let wf = w.to_f64()
     let hf = h.to_f64()
+    let iw = 1.0 / wf
+    let ih = 1.0 / hf
     let frame_aspect = wf / hf
     let src_aspect = sw / sh
     let src_w_i = clip.src_w
@@ -518,50 +539,77 @@ fn draw_media(
     let max_x = (src_w_i - 1u64).to_f64()
     let max_y = (src_h_i - 1u64).to_f64()
 
+    // Everything below is affine in the destination pixel, so the per-pixel work is just
+    // a few additions and the bilinear blend (no trig or division inside the loop).
+    let inv_k = 1.0 / k
+    let ux = cs * inv_k * iw
+    let uy = sn * inv_k * iw
+    let vx = -sn * inv_k * ih
+    let vy = cs * inv_k * ih
+    // Cover-fit the source frame into the frame rectangle: source = S * (u0,v0) + C.
+    let suu: f64 = 0.0
+    let svv: f64 = 0.0
+    let suc: f64 = 0.0
+    let svc: f64 = 0.0
+    if src_aspect > frame_aspect {
+        let vis = frame_aspect / src_aspect
+        suu = vis * sw
+        suc = 0.5 * (1.0 - vis) * sw - 0.5
+        svv = sh
+        svc = -0.5
+    } else {
+        let vis = src_aspect / frame_aspect
+        suu = sw
+        suc = -0.5
+        svv = vis * sh
+        svc = 0.5 * (1.0 - vis) * sh - 0.5
+    }
+    let su_x = suu * ux
+    let su_y = suu * uy
+    let su_c = suu * 0.5 + suc
+    let sv_x = svv * vx
+    let sv_y = svv * vy
+    let sv_c = svv * 0.5 + svc
+    let px0 = 0.5 - cx
+    let x_last = src_w_i - 1u64
+    let y_last = src_h_i - 1u64
+
     for sy_i in 0..h {
         let py = sy_i.to_f64() + 0.5 - cy
+        let u0 = ux * px0 + uy * py + 0.5
+        let v0 = vx * px0 + vy * py + 0.5
+        let su_raw = su_x * px0 + su_y * py + su_c
+        let sv_raw = sv_x * px0 + sv_y * py + sv_c
+        let out_row = sy_i * w * 4u64
         for sx_i in 0..w {
-            let px = sx_i.to_f64() + 0.5 - cx
-            // Inverse rotate (screen-space clockwise positive), then inverse scale.
-            let qx = (px * cs + py * sn) / k
-            let qy = (-px * sn + py * cs) / k
-            let u0 = (qx + wf * 0.5) / wf
-            let v0 = (qy + hf * 0.5) / hf
-            if u0 < 0.0 || u0 >= 1.0 || v0 < 0.0 || v0 >= 1.0 {
-                continue
+            // u0/v0 track the point inside the untransformed frame rectangle.
+            let inside = u0 >= 0.0 && u0 < 1.0 && v0 >= 0.0 && v0 < 1.0
+            if inside {
+                let su = clamp_f(su_raw, 0.0, max_x)
+                let sv = clamp_f(sv_raw, 0.0, max_y)
+                let x0 = su.floor().to_u64()
+                let y0 = sv.floor().to_u64()
+                let x1 = if x0 + 1u64 > x_last { x_last } else { x0 + 1u64 }
+                let y1 = if y0 + 1u64 > y_last { y_last } else { y0 + 1u64 }
+                let fx = su - x0.to_f64()
+                let fy = sv - y0.to_f64()
+                let i00 = (y0 * src_w_i + x0) * 4u64
+                let i10 = (y0 * src_w_i + x1) * 4u64
+                let i01 = (y1 * src_w_i + x0) * 4u64
+                let i11 = (y1 * src_w_i + x1) * 4u64
+                let w00 = (1.0 - fx) * (1.0 - fy)
+                let w10 = fx * (1.0 - fy)
+                let w01 = (1.0 - fx) * fy
+                let w11 = fx * fy
+                let r = frame[i00].to_f64() * w00 + frame[i10].to_f64() * w10 + frame[i01].to_f64() * w01 + frame[i11].to_f64() * w11
+                let g = frame[i00 + 1u64].to_f64() * w00 + frame[i10 + 1u64].to_f64() * w10 + frame[i01 + 1u64].to_f64() * w01 + frame[i11 + 1u64].to_f64() * w11
+                let b = frame[i00 + 2u64].to_f64() * w00 + frame[i10 + 2u64].to_f64() * w10 + frame[i01 + 2u64].to_f64() * w01 + frame[i11 + 2u64].to_f64() * w11
+                blend_px(mut buf, out_row + sx_i * 4u64, r, g, b, opacity)
             }
-            // Cover-fit the source frame into the untransformed frame rectangle.
-            let su = 0.0
-            let sv = 0.0
-            if src_aspect > frame_aspect {
-                let vis = frame_aspect / src_aspect
-                su = ((u0 - 0.5) * vis + 0.5) * sw - 0.5
-                sv = v0 * sh - 0.5
-            } else {
-                let vis = src_aspect / frame_aspect
-                su = u0 * sw - 0.5
-                sv = ((v0 - 0.5) * vis + 0.5) * sh - 0.5
-            }
-            su = clamp_f(su, 0.0, max_x)
-            sv = clamp_f(sv, 0.0, max_y)
-            let x0 = su.floor().to_u64()
-            let y0 = sv.floor().to_u64()
-            let x1 = if x0 + 1u64 > src_w_i - 1u64 { src_w_i - 1u64 } else { x0 + 1u64 }
-            let y1 = if y0 + 1u64 > src_h_i - 1u64 { src_h_i - 1u64 } else { y0 + 1u64 }
-            let fx = su - x0.to_f64()
-            let fy = sv - y0.to_f64()
-            let i00 = (y0 * src_w_i + x0) * 4u64
-            let i10 = (y0 * src_w_i + x1) * 4u64
-            let i01 = (y1 * src_w_i + x0) * 4u64
-            let i11 = (y1 * src_w_i + x1) * 4u64
-            let w00 = (1.0 - fx) * (1.0 - fy)
-            let w10 = fx * (1.0 - fy)
-            let w01 = (1.0 - fx) * fy
-            let w11 = fx * fy
-            let r = frame[i00].to_f64() * w00 + frame[i10].to_f64() * w10 + frame[i01].to_f64() * w01 + frame[i11].to_f64() * w11
-            let g = frame[i00 + 1u64].to_f64() * w00 + frame[i10 + 1u64].to_f64() * w10 + frame[i01 + 1u64].to_f64() * w01 + frame[i11 + 1u64].to_f64() * w11
-            let b = frame[i00 + 2u64].to_f64() * w00 + frame[i10 + 2u64].to_f64() * w10 + frame[i01 + 2u64].to_f64() * w01 + frame[i11 + 2u64].to_f64() * w11
-            blend_px(mut buf, (sy_i * w + sx_i) * 4u64, r, g, b, opacity)
+            u0 += ux
+            v0 += vx
+            su_raw += su_x
+            sv_raw += sv_x
         }
     }
 }

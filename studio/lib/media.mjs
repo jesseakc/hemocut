@@ -1,7 +1,7 @@
 // Media ingest and export helpers. ffmpeg/ffprobe own codec I/O; the Blood
 // engine owns composition and rendering.
 import { spawn } from 'node:child_process'
-import { closeSync, openSync, writeSync } from 'node:fs'
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -318,4 +318,228 @@ export async function ppmToPng({ ffmpegPath, ppm }) {
     child.stdin.on('error', () => {})
     child.stdin.end(ppm)
   })
+}
+
+
+// ---------- export-time master media (true 4K / 60 fps detail from originals) ----------
+
+/** Extract raw RGBA frames from a source video into `outDir` as 00000.rgba, 00001.rgba, ... */
+function extractRawFrames({ ffmpegPath, sourcePath, outDir, startSec, durSec, fps, width, height, maxFrames, onFrame }) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const frameBytes = width * height * 4
+    const args = [
+      '-nostdin', '-y', '-loglevel', 'error',
+      '-ss', String(startSec), '-i', sourcePath, '-t', String(durSec),
+      '-vf', `fps=${fps},scale=${width}:${height}:flags=lanczos`,
+      '-an', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1',
+    ]
+    let ff
+    try {
+      ff = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (err) {
+      rejectPromise(new MediaError(`Cannot start ffmpeg: ${err.message}`, 500))
+      return
+    }
+    let pending = Buffer.alloc(0)
+    let count = 0
+    let fd = -1
+    let stderr = ''
+    let failed = false
+    const closeFd = () => {
+      if (fd >= 0) {
+        try { closeSync(fd) } catch {}
+        fd = -1
+      }
+    }
+    const fail = (err) => {
+      if (failed) return
+      failed = true
+      clearTimeout(timer)
+      closeFd()
+      ff.kill('SIGKILL')
+      rejectPromise(err)
+    }
+    const timer = setTimeout(() => fail(new MediaError('Master frame extraction timed out', 504)), Math.max(180_000, Math.min(3_600_000, durSec * 10_000)))
+    ff.stderr.on('data', (d) => {
+      stderr += d.toString('utf8')
+      if (stderr.length > 16_000) stderr = stderr.slice(-8000)
+    })
+    ff.on('error', (e) => fail(new MediaError(`Cannot start ffmpeg: ${e.message}`, 500)))
+    ff.stdout.on('data', (chunk) => {
+      if (failed) return
+      try {
+        pending = pending.length ? Buffer.concat([pending, chunk]) : chunk
+        while (pending.length >= frameBytes) {
+          if (count >= maxFrames) {
+            fail(new MediaError('Master frame extraction produced more frames than expected', 422))
+            return
+          }
+          if (fd < 0) fd = openSync(join(outDir, `${String(count).padStart(5, '0')}.rgba`), 'w')
+          let off = 0
+          while (off < frameBytes) off += writeSync(fd, pending, off, frameBytes - off)
+          closeFd()
+          pending = pending.subarray(frameBytes)
+          count++
+          onFrame?.(count)
+        }
+      } catch (e) {
+        fail(e instanceof MediaError ? e : new MediaError(`Master frame write failed: ${e.message}`, 500))
+      }
+    })
+    ff.on('close', (code) => {
+      if (failed) return
+      clearTimeout(timer)
+      closeFd()
+      if (code !== 0) {
+        rejectPromise(new MediaError(stderr.trim().split('\n').slice(-2).join(' ') || `ffmpeg exited ${code}`, 422))
+        return
+      }
+      resolvePromise(count)
+    })
+  })
+}
+
+function evenFloor(n) {
+  return Math.max(2, Math.floor(n / 2) * 2)
+}
+
+function linkDir(target, linkPath) {
+  try {
+    symlinkSync(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir')
+  } catch {
+    cpSync(target, linkPath, { recursive: true, filter: (src) => !src.endsWith('/source') && !src.endsWith('\\source') && !src.includes('/.uploads') })
+  }
+}
+
+/**
+ * Build the per-export media workspace. Exports always render from the same alias root:
+ *  - photos: a master raw frame is extracted from the kept original at up to export resolution,
+ *  - videos: master raw frames are extracted from the original at the export fps/resolution
+ *    for just the clip's source range, choosing the full tier or a half-resolution tier that
+ *    fits the temp byte budget; otherwise the proxy is used,
+ *  - proxy fallbacks: the proxy directory is linked under the alias.
+ * `cleanup()` removes the whole workspace (master frames included).
+ */
+export async function prepareExportMedia({ ffmpegPath, project, mediaRoot, width, height, fps, jobId, budgetBytes = 6144 * 1024 * 1024, mode = 'auto', onProgress }) {
+  const exportProject = structuredClone(project)
+  const workRoot = join(mediaRoot, `.export-${jobId}`)
+  rmSync(workRoot, { recursive: true, force: true })
+  mkdirSync(workRoot, { recursive: true })
+  const cleanup = () => {
+    try { rmSync(workRoot, { recursive: true, force: true }) } catch {}
+  }
+  const plan = []
+  const clips = []
+  for (const track of exportProject.tracks) {
+    for (const clip of track.clips) {
+      if ((clip.kind === 'image' || clip.kind === 'video') && clip.src) clips.push(clip)
+    }
+  }
+  if (!clips.length) return { exportProject, mediaRoot: workRoot, plan, cleanup }
+
+  let remaining = Math.max(0, budgetBytes)
+  let aliasN = 0
+  try {
+    for (let ci = 0; ci < clips.length; ci++) {
+      const clip = clips[ci]
+      const originalSrc = clip.src
+      const mediaDir = join(mediaRoot, originalSrc)
+      let meta = null
+      try { meta = JSON.parse(readFileSync(join(mediaDir, 'meta.json'), 'utf8')) } catch {}
+      const sourcePath = join(mediaDir, 'source')
+      const hasSource = existsSync(sourcePath)
+      const canMaster = mode !== 'proxy' && hasSource && meta && Number(meta.sourceWidth) > 0 && Number(meta.sourceHeight) > 0
+      const alias = `x${aliasN++}`
+      const linkPath = join(workRoot, alias)
+      let done = false
+      const report = (fraction) => onProgress?.((ci + Math.min(1, Math.max(0, fraction))) / clips.length)
+
+      if (canMaster && clip.kind === 'image') {
+        const dims = fitWithin(Number(meta.sourceWidth), Number(meta.sourceHeight), Math.min(3840, width), Math.min(2160, height))
+        const bytes = dims.width * dims.height * 4
+        if (bytes <= remaining) {
+          try {
+            mkdirSync(linkPath, { recursive: true })
+            await run(ffmpegPath, [
+              '-nostdin', '-y', '-loglevel', 'error', '-i', sourcePath, '-frames:v', '1',
+              '-vf', `scale=${dims.width}:${dims.height}:flags=lanczos`,
+              '-f', 'rawvideo', '-pix_fmt', 'rgba', join(linkPath, '00000.rgba'),
+            ])
+            remaining -= bytes
+            clip.src = alias
+            clip.src_w = dims.width
+            clip.src_h = dims.height
+            clip.src_frames = 1
+            clip.src_fps = 0
+            clip.trim_in_ms = 0
+            plan.push({ clipId: clip.id, mediaId: originalSrc, kind: 'image', quality: 'master', width: dims.width, height: dims.height, frames: 1 })
+            done = true
+          } catch {
+            rmSync(linkPath, { recursive: true, force: true })
+          }
+        }
+      }
+
+      if (canMaster && clip.kind === 'video' && !done) {
+        const durMs = Math.max(1, clip.dur_ms)
+        const expectedFrames = Math.max(1, Math.ceil((durMs * fps) / 1000) + 1)
+        const full = fitWithin(Number(meta.sourceWidth), Number(meta.sourceHeight), Math.min(3840, width), Math.min(2160, height))
+        const half = { width: evenFloor(full.width / 2), height: evenFloor(full.height / 2) }
+        const tiers = [{ tier: 'full', ...full }]
+        if (half.width < full.width || half.height < full.height) tiers.push({ tier: 'half', ...half })
+        for (const tier of tiers) {
+          const estBytes = expectedFrames * tier.width * tier.height * 4
+          if (estBytes > remaining) continue
+          try {
+            mkdirSync(linkPath, { recursive: true })
+            const extracted = await extractRawFrames({
+              ffmpegPath,
+              sourcePath,
+              outDir: linkPath,
+              startSec: Math.max(0, (clip.trim_in_ms || 0) / 1000),
+              durSec: durMs / 1000,
+              fps,
+              width: tier.width,
+              height: tier.height,
+              maxFrames: expectedFrames + 2,
+              onFrame: (n) => report(n / expectedFrames),
+            })
+            if (extracted < 1) throw new MediaError('No frames could be extracted from the original', 422)
+            remaining -= extracted * tier.width * tier.height * 4
+            clip.src = alias
+            clip.src_w = tier.width
+            clip.src_h = tier.height
+            clip.src_fps = fps
+            clip.src_frames = extracted
+            clip.trim_in_ms = 0
+            plan.push({ clipId: clip.id, mediaId: originalSrc, kind: 'video', quality: 'master', tier: tier.tier, width: tier.width, height: tier.height, fps, frames: extracted })
+            done = true
+            break
+          } catch {
+            rmSync(linkPath, { recursive: true, force: true })
+          }
+        }
+      }
+
+      if (!done) {
+        linkDir(mediaDir, linkPath)
+        clip.src = alias
+        plan.push({
+          clipId: clip.id,
+          mediaId: originalSrc,
+          kind: clip.kind,
+          quality: 'proxy',
+          width: clip.src_w,
+          height: clip.src_h,
+          frames: clip.src_frames,
+          reason: mode === 'proxy' ? 'fast proxy export requested' : !hasSource ? 'original not kept for this media' : 'master frames would exceed the temp budget',
+        })
+      }
+      report(1)
+    }
+    return { exportProject, mediaRoot: workRoot, plan, cleanup }
+  } catch (err) {
+    cleanup()
+    throw err
+  }
 }

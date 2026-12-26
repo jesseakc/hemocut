@@ -15,11 +15,14 @@ test('engine reports its version and template summary', { skip }, async () => {
   assert.match(s.version, /^\d+\.\d+\.\d+$/)
   const project = await engine.template()
   assert.equal(project.name, 'Hemo Demo')
+  assert.equal(project.width, 3840)
+  assert.equal(project.height, 2160)
+  assert.equal(project.fps, 60)
   assert.equal(project.tracks.length, 3)
   const info = await engine.info(project)
   assert.equal(info.clips, 5)
   assert.equal(info.objects, 4)
-  assert.equal(info.total_frames, 360)
+  assert.equal(info.total_frames, 720)
 })
 
 test('engine apply adds, splits and validates clips atomically', { skip }, async () => {

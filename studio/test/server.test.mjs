@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -150,6 +150,10 @@ test('projects: create, read, apply, validate and reject bad requests', { skip: 
   assert.equal(created.status, 201)
   assert.equal(created.json.project.name, 'E2E Cut')
   assert.equal(created.json.summary.clips, 5)
+  assert.equal(created.json.project.width, 3840)
+  assert.equal(created.json.project.height, 2160)
+  assert.equal(created.json.project.fps, 60)
+  assert.equal(created.json.summary.total_frames, 720)
   state.projectId = created.json.id
   assert.match(state.projectId, /^p_[a-z0-9]+$/)
 
@@ -367,32 +371,139 @@ test('media import, engine frame render and MP4 export work end to end', { skip:
   assert.equal(png.headers.get('content-type'), 'image/png')
   assert.equal(png.buffer.subarray(1, 4).toString(), 'PNG')
 
+  // A photo upload becomes a still clip; it gets its own export master from the kept original.
+  const imgFixture = join(dataDir, 'fixture.png')
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=800x600:rate=1:duration=1', '-frames:v', '1', imgFixture])
+  const imgUpload = await call(`/api/projects/${pid}/media`, { method: 'POST', body: readFileSync(imgFixture), headers: { 'x-filename': 'Photo%20Still.png' } })
+  assert.equal(imgUpload.status, 201)
+  const photo = imgUpload.json.media
+  assert.equal(photo.kind, 'image')
+  assert.equal(photo.width, 480)
+  assert.equal(photo.height, 360)
+  assert.equal(photo.frames, 1)
+  const withPhoto = await call(`/api/projects/${pid}/apply`, {
+    method: 'POST',
+    body: { ops: [{ op: 'add_track', kind: 'video', id: 't_photo', name: 'Photo' }, { op: 'add_clip', track: 't_photo', kind: 'image', id: 'c_photo', at_ms: 0, dur_ms: 500, src: photo.id, src_kind: 'image', src_w: photo.width, src_h: photo.height, src_frames: photo.frames }] },
+  })
+  assert.equal(withPhoto.status, 200)
+
+  // The original upload is kept next to the proxies so exports can extract high-resolution masters.
+  assert.equal(existsSync(join(dataDir, 'media', pid, media.id, 'source')), true)
+
+  const waitJob = async (initial) => {
+    let job = initial
+    for (let i = 0; i < 160 && (job.status === 'preparing' || job.status === 'running'); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      job = (await call(`/api/jobs/${job.id}`)).json.job
+    }
+    return job
+  }
+
   const exp = await call(`/api/projects/${pid}/export`, { method: 'POST', body: { height: 180, fps: 6 } })
   assert.equal(exp.status, 202)
-  assert.equal(exp.json.job.status, 'running')
-  let job = exp.json.job
-  for (let i = 0; i < 80 && job.status === 'running'; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    job = (await call(`/api/jobs/${job.id}`)).json.job
-  }
+  assert.equal(exp.json.job.status, 'preparing')
+  assert.equal(exp.json.job.stage, 'Preparing media')
+  const job = await waitJob(exp.json.job)
   assert.equal(job.status, 'done', job.error || 'export did not finish')
+  assert.equal(job.stage, 'Done')
   assert.equal(job.progress, 1)
   assert.equal(job.frames, 84)
   assert.equal(job.width, 320)
   assert.equal(job.height, 180)
   assert.ok(job.bytes > 2000)
+  assert.equal(job.mediaPlan.length, 2)
+  const videoPlan = job.mediaPlan.find((m) => m.kind === 'video')
+  const photoPlan = job.mediaPlan.find((m) => m.kind === 'image')
+  assert.equal(videoPlan.quality, 'master')
+  assert.equal(videoPlan.width, 320)
+  assert.equal(videoPlan.height, 180)
+  assert.equal(videoPlan.fps, 6)
+  assert.ok(videoPlan.frames >= 6 && videoPlan.frames <= 8, `master frames ${videoPlan.frames}`)
+  assert.equal(photoPlan.quality, 'master')
+  assert.equal(photoPlan.width, 240)
+  assert.equal(photoPlan.height, 180)
+  assert.equal(photoPlan.frames, 1)
   const file = await call(job.url, { raw: true })
   assert.equal(file.status, 200)
   assert.equal(file.headers.get('content-type'), 'video/mp4')
   assert.match(file.headers.get('content-disposition'), /attachment; filename="e2e-cut-v2-320x180\.mp4"/)
   assert.equal(file.buffer.length, job.bytes)
   assert.equal(file.buffer.subarray(4, 8).toString(), 'ftyp')
+  // The master workspace (raw frames) is cleaned up after the export; only the MP4 remains.
+  const leftover = readdirSync(join(dataDir, 'media', pid)).filter((n) => n.startsWith('.export-'))
+  assert.deepEqual(leftover, [])
+
+  // Fast proxy export skips master extraction and still renders the same timeline.
+  const proxyExp = await call(`/api/projects/${pid}/export`, { method: 'POST', body: { height: 180, fps: 6, mediaQuality: 'proxy' } })
+  assert.equal(proxyExp.status, 202)
+  const proxyJob = await waitJob(proxyExp.json.job)
+  assert.equal(proxyJob.status, 'done', proxyJob.error || 'proxy export did not finish')
+  assert.equal(proxyJob.mediaPlan.length, 2)
+  assert.ok(proxyJob.mediaPlan.every((m) => m.quality === 'proxy'))
+  assert.equal(proxyJob.frames, 84)
+  const proxyFile = await call(proxyJob.url, { raw: true })
+  assert.equal(proxyFile.status, 200)
+  assert.equal(proxyFile.buffer.subarray(4, 8).toString(), 'ftyp')
 
   const saved = (await call(`/api/projects/${pid}`)).json
-  assert.equal(saved.media.length, 1)
+  assert.equal(saved.media.length, 2)
 
   const del = await call(`/api/projects/${state.secondProjectId}`, { method: 'DELETE' })
   assert.equal(del.status, 200)
   assert.equal((await call(`/api/projects/${state.secondProjectId}`)).status, 404)
   assert.equal((await call(`/api/jobs/j_doesnotexist`)).status, 404)
+})
+
+test('a 4K UHD 60 fps export renders through the engine end to end', { skip: skipAll }, async (t) => {
+  const tools = await app.tools()
+  if (!tools.ffmpeg || !tools.ffprobe) {
+    t.skip('ffmpeg/ffprobe not available')
+    return
+  }
+  const created = await call('/api/projects', { method: 'POST', body: { name: '4K60 Export Test' } })
+  assert.equal(created.status, 201)
+  const id = created.json.id
+  // Keep the 3D scene and backdrop, drop the timed clips so the project can be half a second long.
+  const trimmed = await call(`/api/projects/${id}/apply`, {
+    method: 'POST',
+    body: {
+      ops: [
+        { op: 'remove_clip', clip: 'c1' }, { op: 'remove_clip', clip: 'c2' }, { op: 'remove_clip', clip: 'c3' },
+        { op: 'remove_clip', clip: 'c4' }, { op: 'remove_clip', clip: 'c5' },
+        { op: 'set_project', duration_ms: 500, fps: 60, width: 3840, height: 2160, name: '4K60 Export Test' },
+      ],
+    },
+  })
+  assert.equal(trimmed.status, 200)
+  const exp = await call(`/api/projects/${id}/export`, { method: 'POST', body: { height: 2160, fps: 60 } })
+  assert.equal(exp.status, 202)
+  assert.equal(exp.json.job.width, 3840)
+  assert.equal(exp.json.job.height, 2160)
+  assert.equal(exp.json.job.fps, 60)
+  assert.equal(exp.json.job.frames, 30)
+  let job = exp.json.job
+  for (let i = 0; i < 300 && (job.status === 'preparing' || job.status === 'running'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    job = (await call(`/api/jobs/${job.id}`)).json.job
+  }
+  assert.equal(job.status, 'done', job.error || '4K60 export did not finish')
+  assert.equal(job.width, 3840)
+  assert.equal(job.height, 2160)
+  assert.equal(job.fps, 60)
+  assert.equal(job.frames, 30)
+  assert.ok(job.bytes > 20_000, `unexpectedly small 4K60 file: ${job.bytes}`)
+  assert.equal(job.mediaPlan.length, 0)
+  const file = await call(job.url, { raw: true })
+  assert.equal(file.status, 200)
+  assert.equal(file.buffer.length, job.bytes)
+  assert.match(file.headers.get('content-disposition'), /attachment; filename="4k60-export-test-3840x2160\.mp4"/)
+  const exportedFile = app.jobs.get(job.id).file
+  assert.equal(existsSync(exportedFile), true)
+  const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', exportedFile], { encoding: 'utf8' }))
+  const stream = probe.streams.find((s) => s.codec_type === 'video')
+  assert.equal(stream.codec_name, 'h264')
+  assert.equal(stream.width, 3840)
+  assert.equal(stream.height, 2160)
+  assert.equal(stream.r_frame_rate, '60/1')
+  assert.ok(Math.abs(Number(probe.format.duration) - 0.5) < 0.05, `duration ${probe.format.duration}`)
 })

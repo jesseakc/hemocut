@@ -2,13 +2,13 @@
 
 `engine/` is a Blood package (`name: "hemocut"`, entry `hemocut.main`) compiled to `bin/hemocut-engine`. It has no dependencies beyond `std` and declares capabilities `[.Fs, .Env, .Stdio]` (tests also use `.Clock`, `.Random`). It never opens a socket.
 
-Tested with Blood `0.0.23` (`toolchain` pinned in `engine/package.blood`) and Clang 16+.
+Tested with Blood `0.0.23` (`toolchain` pinned in `engine/package.blood`) and Clang 16+. The starter template is **4K UHD 3840×2160 @ 60 fps**; the engine accepts documents up to 4096×4096 and 120 fps, and renders frames up to 4096×4096.
 
 ## Commands
 
 ```sh
 cd engine
-blood test      # 14 tests: ops, validation, keyframes, media, pixel checks
+blood test      # 15 tests: ops, validation, keyframes, media, 4K render, pixel checks
 blood check
 blood lint      # 0 findings (advice rules allowed in blood-lint.json)
 blood build hemocut.main -o ../bin/hemocut-engine
@@ -138,7 +138,7 @@ Errors are `Error.Bad { detail }` or `Error.Media { detail }` and become the CLI
 3. **3D scene** (if any objects): for each active object sample its pose; build faces (6 for a box, 1 for a plane) with world-space outward normals; cull backfaces (planes flip to stay double-sided); light direction `normalize(0.35, 0.82, 0.55)`; intensity `min(1, 0.30 + 0.72·max(0, N·L))`; transform vertices to camera space, clip against `z ≤ −0.1`, project with `focal = (h/2)/tan(fov/2)`, sort all faces by mean depth **descending**, fill convex polygons scanline-style with alpha.
 4. **Overlay tracks**: text clips as above.
 
-Colours are blended in sRGB 8-bit with round/truncate conventions (`(v+0.5).floor()` only for coordinates; channels truncate after clamping).
+Colours are blended in sRGB 8-bit: opaque fills/gradients truncate the computed channel after clamping and round to the nearest byte (`(v+0.5).floor()`), semi-transparent blends truncate, effective glyph/polygon coordinates use round-half-up. Opaque gradients take a row-wise fast path that writes straight RGBA bytes; media sampling uses the same bilinear cover-fit maths as before, expressed as affine coefficients updated incrementally per pixel (no trig or division in the inner loop). Both are pure optimisations: 4K demo frames dropped from ~0.09 s to ~0.05 s and full-frame proxy media frames from ~0.26 s to ~0.16 s on the dev box.
 
 ### Media root safety
 
@@ -146,7 +146,7 @@ Colours are blended in sRGB 8-bit with round/truncate conventions (`(v+0.5).floo
 
 ## Tests (`engine/engine_tests.blood`)
 
-14 tests cover: template validity + summary; JSON round-trip; ordered apply/split/key shifting; move/resize auto-growing duration and clean rejection; unknown ops and invalid fields; explicit ids (accepted, duplicate rejected, bad format rejected); smoothstep sampling and key clamping; background/colour gradient pixels and opacity blending; bitmap text geometry and glyph hole; 3D lighting/culling and keyframed motion; near-plane culling of off-screen objects; overlap rejection; raw frame media sampling, time mapping, transforms, missing-media error; colour/src parsing.
+15 tests cover: template validity + summary at 4K60; a full 3840×2160 RGBA render, PPM header and RGB packing; JSON round-trip; ordered apply/split/key shifting; move/resize auto-growing duration and clean rejection; unknown ops and invalid fields; explicit ids (accepted, duplicate rejected, bad format rejected); smoothstep sampling and key clamping; background/colour gradient pixels and opacity blending; bitmap text geometry and glyph hole; 3D lighting/culling and keyframed motion; near-plane culling of off-screen objects; overlap rejection; raw frame media sampling, time mapping, transforms, missing-media error; colour/src parsing.
 
 Tests render tiny frames (e.g. 160×90) and inspect pixels directly, so they run fast with no external files; the media test writes two 2×2 RGBA frames into a temporary directory.
 
