@@ -20,6 +20,26 @@
 
 > **Status: v0.1, early and honest.** This is a working vertical slice, not a finished CapCut replacement: video-only export, no audio mixing yet, no transitions or shape/import of 3D models beyond boxes and planes, and no login on the studio server. See [Roadmap](docs/roadmap.md).
 
+## Promo trailer + blood-native video factory
+
+[![Hemocut promo trailer poster](docs/assets/hemocut-promo-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v1)
+
+**"CUT THE NIGHT"** is a 40-second, 1920×1080, 30 fps launch trailer made with
+Hemocut's own Blood engine. Every frame is rendered by `bin/hemocut-engine`
+and every sound is synthesized in Blood:
+
+- `factory/` (Blood 0.0.23) composites the real screenshots into glowing cards
+  and phone mockups, writes **8 shot projects** of 3D choreography + pixel
+  titles, and synthesizes an original 120 BPM synthwave soundtrack (48 kHz
+  stereo WAV) — no samples, no external assets.
+- The engine renders all **1,200 frames** (`render-seq`); `ffmpeg` only does
+  codec I/O: H.264 encode, bar-aligned concat, AAC mux.
+- Rebuild it with `bash factory/build.sh` (≈30 s on a 12-core desktop).
+
+Full creative brief, shot list, reusable prompts, and tuning guide:
+[`factory/PROMPT.md`](factory/PROMPT.md) · [`factory/README.md`](factory/README.md).
+Watch/download the MP4 from the [`promo-v1` release](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
+
 ## What it does today
 
 - **4K UHD at 60 fps, end to end** — new projects start at **3840×2160 · 60 fps** (720 frames for a 12 s cut). The timeline, timecode, preview, engine and MP4 export all run at 60 fps; exports are true 3840×2160 H.264 (High@5.2) frames rendered by the Blood engine. The demo project exports to a 12 s 4K60 MP4 in about **60 seconds** on the 12-core dev box, and the mobile-width preview held **60 fps** in testing. Existing projects can switch resolution/fps in **Projects → Current project** (2D offsets/keyframes are rescaled to keep the composition).
@@ -133,6 +153,15 @@ More: [docs/architecture.md](docs/architecture.md) · [docs/engine.md](docs/engi
 ## Repository layout
 
 ```
+factory/                Blood package "hemocut_factory": promo trailer factory
+  model.blood, kit.blood  engine-schema project model + keyframe helpers
+  canvas.blood, media.blood  screenshot cards, phones, shadows, backdrops
+  promo.blood            8 shot projects: 3D choreography + titles + timing
+  audio.blood            original 120 BPM synthwave soundtrack synthesizer
+  build.sh               factory -> engine render-seq -> ffmpeg pipeline
+  PROMPT.md, README.md   creative brief, shot list, remix prompts, guide
+  footage/               drop folder for screenshot overrides
+docs/                   architecture, engine, ai-director, phone, roadmap, assets/screenshots
 engine/                 Blood package "hemocut" (the compute core)
   model.blood           project, clip, track, scene, op types (JSON via @derive(std.Json))
   keyframe.blood        smoothstep keyframe sampling for clips and 3D objects

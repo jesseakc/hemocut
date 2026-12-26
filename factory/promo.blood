@@ -1,0 +1,557 @@
+/// The Hemocut promo trailer: 8 shots, 40 s, 1920x1080 @ 30 fps, 120 BPM.
+/// Every frame is rendered by the Hemocut Blood engine; every screenshot card is
+/// composited in Blood (`canvas.blood` / `media.blood`); the soundtrack is
+/// synthesized in Blood (`audio.blood`).
+namespace hemocut_factory;
+
+pub const PROMO_W: u64 = 1920;
+pub const PROMO_H: u64 = 1080;
+pub const PROMO_FPS: u64 = 30;
+
+// ---------------------------------------------------------------------------
+// Reusable helpers
+// ---------------------------------------------------------------------------
+
+fn fade_keys(start_ms: u64, dur_ms: u64, x: f64, y: f64, scale: f64, fade_in_ms: u64, fade_out_ms: u64, from_scale: f64) -> Vec<ClipKey> {
+    let keys: Vec<ClipKey> = []
+    let fi = if fade_in_ms < dur_ms { fade_in_ms } else { dur_ms / 4u64 }
+    let fo = if fade_out_ms < dur_ms - fi { fade_out_ms } else { dur_ms / 4u64 }
+    let hold_end = dur_ms - fo
+    keys.push(kc(0u64, x, y + 18.0, from_scale, 0.0, 0.0))
+    keys.push(kc(fi, x, y, scale, 0.0, 1.0))
+    keys.push(kc(hold_end, x, y, scale, 0.0, 1.0))
+    keys.push(kc(dur_ms, x, y - 14.0, scale * 1.06, 0.0, 0.0))
+    keys
+}
+
+fn slam_keys(dur_ms: u64, x: f64, y: f64, scale: f64, start_scale: f64) -> Vec<ClipKey> {
+    let keys: Vec<ClipKey> = []
+    keys.push(kc(0u64, x, y, start_scale, 0.0, 0.0))
+    keys.push(kc(190u64, x, y, scale * 1.06, 0.0, 1.0))
+    keys.push(kc(420u64, x, y, scale, 0.0, 1.0))
+    keys.push(kc(dur_ms - 380u64, x, y, scale * 1.02, 0.0, 1.0))
+    keys.push(kc(dur_ms, x, y, scale * 1.08, 0.0, 0.0))
+    keys
+}
+
+fn pillar(
+    id: str,
+    x: f64,
+    z: f64,
+    height: f64,
+    color: str,
+    delay_ms: u64,
+    dur_ms: u64,
+    width: f64,
+) -> SceneObject {
+    let floor_y = -1.5
+    let keys: Vec<ObjectKey> = []
+    let s0 = 0.03
+    let t1 = delay_ms + 120u64
+    let t2 = delay_ms + 620u64
+    keys.push(ko(0u64, x, floor_y + height * s0 * 0.5, z, 0.0, 0.0, 0.0, width, height * s0, width))
+    keys.push(ko(t1, x, floor_y + height * 1.06 * 0.5, z, 0.0, 18.0, 0.0, width, height * 1.06, width))
+    keys.push(ko(t2, x, floor_y + height * 0.5, z, 0.0, 0.0, 0.0, width, height, width))
+    keys.push(ko(dur_ms, x, floor_y + height * 0.5, z, 0.0, 0.0, 0.0, width, height, width))
+    box(id, id, color, 1.0, x, floor_y + height * 0.5, z, 0.0, 0.0, 0.0, width, height, width, dur_ms, keys)
+}
+
+fn h_mark_objects(dur_ms: u64, steps: u64, yaw0: f64, yaw1: f64, tilt: f64, base_y: f64, scale: f64, spin_turns: f64) -> Vec<SceneObject> {
+    let objs: Vec<SceneObject> = []
+    let left = turntable_piece_keys(-0.62 * scale, 0.0, 0.0, base_y, yaw0, yaw1, tilt, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, steps, true, spin_turns)
+    let right = turntable_piece_keys(0.62 * scale, 0.0, 0.0, base_y, yaw0, yaw1, tilt, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, steps, true, spin_turns)
+    let bar = turntable_piece_keys(0.0, 0.0, 0.0, base_y, yaw0, yaw1, tilt, 1.52 * scale, 0.44 * scale, 0.58 * scale, dur_ms, steps, true, spin_turns)
+    objs.push(box("h_left", "H left pillar", "#ff2e51", 1.0, 0.0, base_y, 0.0, tilt, 0.0, 0.0, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, left))
+    objs.push(box("h_right", "H right pillar", "#de183c", 1.0, 0.0, base_y, 0.0, tilt, 0.0, 0.0, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, right))
+    objs.push(box("h_bar", "H amber crossbar", "#ffb547", 1.0, 0.0, base_y, 0.0, tilt, 0.0, 0.0, 1.52 * scale, 0.44 * scale, 0.58 * scale, dur_ms, bar))
+    objs
+}
+
+fn add_orbit_ring(
+    mut objs: Vec<SceneObject>,
+    prefix: str,
+    colors: Vec<str>,
+    names: Vec<str>,
+    count: u64,
+    dur_ms: u64,
+    steps: u64,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    radius: f64,
+    phase_offset: f64,
+    bob: f64,
+    size_base: f64,
+    spin_turns: f64,
+    direction: f64,
+) {
+    for i in 0..count {
+        let c = colors[i % colors.len()]
+        let nm = names[i % names.len()]
+        let idx = i.to_f64()
+        let phase = phase_offset + TAU * idx / count.to_f64() * direction
+        let size = size_base + 0.10 * ((i * 5u64) % 3u64).to_f64()
+        let keys = orbit_keys(dur_ms, steps, cx, cy, cz, radius, phase, bob, spin_turns * direction, 22.0 + 9.0 * idx, 12.0 + 4.0 * idx, size, size, size)
+        let id = "${prefix}_$i"
+        objs.push(box(id, nm, c, 1.0, cx, cy, cz, 0.0, 0.0, 0.0, size, size, size, dur_ms, keys))
+    }
+}
+
+fn corner_cubes(dur_ms: u64, color_a: str, color_b: str, size: f64) -> Vec<SceneObject> {
+    let objs: Vec<SceneObject> = []
+    let colors: Vec<str> = []
+    colors.push(color_a.clone())
+    colors.push(color_b.clone())
+    let names: Vec<str> = []
+    names.push("Corner cube A")
+    names.push("Corner cube B")
+    let k1 = orbit_keys(dur_ms, 16, -4.45, 1.65, 0.1, 0.34, 0.3, 0.10, 1.2, 25.0, 8.0, size, size, size)
+    let k2 = orbit_keys(dur_ms, 16, 4.45, 1.55, -0.1, 0.36, 1.2, 0.10, -1.0, 30.0, 15.0, size * 1.12, size * 1.12, size * 1.12)
+    let k3 = orbit_keys(dur_ms, 16, -4.55, -1.55, 0.0, 0.26, 2.1, 0.08, 0.9, 18.0, 22.0, size * 0.72, size * 0.72, size * 0.72)
+    let k4 = orbit_keys(dur_ms, 16, 4.55, -1.62, 0.05, 0.28, 3.0, 0.08, -0.8, 20.0, 5.0, size * 0.78, size * 0.78, size * 0.78)
+    objs.push(box("corner_a", "Top-left cube", color_a, 1.0, -4.45, 1.65, 0.1, 0.0, 0.0, 0.0, size, size, size, dur_ms, k1))
+    objs.push(box("corner_b", "Top-right cube", color_b, 1.0, 4.45, 1.55, -0.1, 0.0, 0.0, 0.0, size * 1.12, size * 1.12, size * 1.12, dur_ms, k2))
+    objs.push(box("corner_c", "Bottom-left cube", color_b, 1.0, -4.55, -1.55, 0.0, 0.0, 0.0, 0.0, size * 0.72, size * 0.72, size * 0.72, dur_ms, k3))
+    objs.push(box("corner_d", "Bottom-right cube", color_a, 1.0, 4.55, -1.62, 0.05, 0.0, 0.0, 0.0, size * 0.78, size * 0.78, size * 0.78, dur_ms, k4))
+    objs
+}
+
+fn shot_hook() -> Project {
+    let dur = 4000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#1d1033", 0.94, -1.55, -1.2, 34.0, 34.0))
+    objs.push(plane("runway", "Crimson runway", "#3b0b19", 0.90, -1.52, 0.2, 1.8, 18.0))
+    for i in 0..12u64 {
+        let x = (i.to_f64() - 5.5) * 0.86
+        let z = -2.7 - 0.22 * (i % 3u64).to_f64()
+        let h = 1.15 + 0.48 * ((i * 7u64 + 3u64) % 5u64).to_f64()
+        let c = if i % 4u64 == 0u64 { "#57e6ff" } else if i % 4u64 == 1u64 { "#8b6cff" } else if i % 4u64 == 2u64 { "#ffb547" } else { "#ff2e51" }
+        objs.push(pillar("pillar_$i", x, z, h, c, 120u64 + i * 55u64, dur, 0.34))
+    }
+    // Giant kinetic cut mark: two crossing blades + a spinning amber core.
+    let blade_a_keys: Vec<ObjectKey> = []
+    let blade_b_keys: Vec<ObjectKey> = []
+    let rz_a: [f64; 7] = [14.0, 34.0, 18.0, 36.0, 16.0, 32.0, 14.0]
+    let rz_b: [f64; 7] = [-14.0, -34.0, -18.0, -36.0, -16.0, -32.0, -14.0]
+    for i in 0..7u64 {
+        let t = dur * i / 6u64
+        let u = i.to_f64() / 6.0
+        let y = 0.30 + 0.14 * (u * TAU).sin()
+        blade_a_keys.push(ko(t, 0.0, y, 0.72, 0.0, 0.0, rz_a[i], 0.32, 4.0, 0.32))
+        blade_b_keys.push(ko(t, 0.0, y, 0.72, 0.0, 0.0, rz_b[i], 0.32, 4.0, 0.32))
+    }
+    objs.push(box("blade_a", "Crimson cut blade", "#ff2e51", 1.0, 0.0, 0.3, 0.72, 0.0, 0.0, 0.0, 0.32, 4.0, 0.32, dur, blade_a_keys))
+    objs.push(box("blade_b", "Rose cut blade", "#ff6b84", 1.0, 0.0, 0.3, 0.72, 0.0, 0.0, 0.0, 0.32, 4.0, 0.32, dur, blade_b_keys))
+    let core_keys: Vec<ObjectKey> = [
+        ko(0u64, 0.0, 0.30, 0.76, 20.0, 0.0, 10.0, 0.25, 0.25, 0.25),
+        ko(500u64, 0.0, 0.30, 0.76, 45.0, 180.0, 25.0, 0.72, 0.72, 0.72),
+        ko(1200u64, 0.0, 0.32, 0.76, 20.0, 360.0, 10.0, 0.56, 0.56, 0.56),
+        ko(2100u64, 0.0, 0.30, 0.76, 50.0, 540.0, 30.0, 0.74, 0.74, 0.74),
+        ko(2900u64, 0.0, 0.32, 0.76, 20.0, 720.0, 10.0, 0.56, 0.56, 0.56),
+        ko(3600u64, 0.0, 0.30, 0.76, 42.0, 860.0, 24.0, 0.70, 0.70, 0.70),
+        ko(4000u64, 0.0, 0.30, 0.76, 20.0, 940.0, 10.0, 0.56, 0.56, 0.56),
+    ]
+    objs.push(box("core", "Amber core", "#ffb547", 1.0, 0.0, 0.3, 0.76, 0.0, 0.0, 0.0, 0.56, 0.56, 0.56, dur, core_keys))
+    let colors: Vec<str> = []
+    colors.push("#57e6ff")
+    colors.push("#ffb547")
+    colors.push("#8b6cff")
+    colors.push("#6ee7a8")
+    colors.push("#f4f1ec")
+    colors.push("#ff5c76")
+    let names: Vec<str> = []
+    names.push("Orbit cyan")
+    names.push("Orbit amber")
+    names.push("Orbit violet")
+    names.push("Orbit green")
+    names.push("Orbit white")
+    names.push("Orbit rose")
+    add_orbit_ring(mut objs, "orbit", colors, names, 8u64, dur, 16u64, 0.0, 0.55, -0.1, 2.55, 0.4, 0.35, 0.34, 1.1, 1.0)
+
+    let flash_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 0.0, 1.0, 0.0, 0.82),
+        kc(420u64, 0.0, 0.0, 1.0, 0.0, 0.0),
+    ]
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, -6.0, 3.0, 1.02, -0.4, 1.0),
+        kc(4000u64, 6.0, -3.0, 1.07, 0.4, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Crimson backdrop", 0u64, dur, "backdrop_crimson", bg_keys)]),
+        video_track("t_flash", "Flash", [color_clip("flash", "Crimson flash", 0u64, 420u64, "#ff2e51", "#c8102e", flash_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_title", "CUT THE NIGHT", 120u64, 3880u64, "CUT THE\nNIGHT", "#f4f1ec", 0.0, -10.0, 6.5, slam_keys(3880u64, 0.0, -10.0, 6.5, 9.4))]),
+        overlay_track("t_sub", "Subtitle", [text_clip("c_sub", "A Hemocut picture", 1050u64, 2800u64, "A HEMOCUT PICTURE", "#57e6ff", 0.0, 335.0, 1.9, fade_keys(1050u64, 2800u64, 0.0, 335.0, 1.9, 220u64, 260u64, 1.5))]),
+        overlay_track("t_tag", "Top tag", [text_clip("c_tag", "Night edit bay", 300u64, 3400u64, "NIGHT EDIT BAY // 2026", "#ffb547", 0.0, -455.0, 1.2, fade_keys(3400u64, 3400u64, 0.0, -455.0, 1.2, 250u64, 250u64, 1.2))]),
+    ]
+    Project {
+        name: "01 Hook - Cut The Night", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05050a", background2: "#180810", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 1.5, z: 6.8, rx: -12.0, ry: 0.0, fov: 52.0 }, objects: objs },
+    }
+}
+
+fn shot_reveal() -> Project {
+    let dur = 4000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#201235", 0.94, -1.5, -0.6, 36.0, 36.0))
+    objs.push(plane("runway", "Crimson runway", "#3b0b19", 0.9, -1.47, 0.2, 2.2, 20.0))
+    for i in 0..8u64 {
+        let x = (i.to_f64() - 3.5) * 1.05
+        let h = 0.7 + 0.42 * ((i * 3u64 + 1u64) % 4u64).to_f64()
+        let c = if i % 2u64 == 0u64 { "#2d1a55" } else { "#53203f" }
+        objs.push(pillar("bg_pillar_$i", x, -3.1, h, c, 80u64 + i * 45u64, dur, 0.3))
+    }
+    let h_objs = h_mark_objects(dur, 24u64, -22.0, 30.0, 8.0, 0.30, 1.14, 1.0)
+    for o in move h_objs { objs.push(o) }
+    let colors: Vec<str> = []
+    colors.push("#57e6ff")
+    colors.push("#ffb547")
+    colors.push("#8b6cff")
+    colors.push("#6ee7a8")
+    colors.push("#f4f1ec")
+    colors.push("#ff5c76")
+    let names: Vec<str> = []
+    names.push("Orbiter cyan")
+    names.push("Orbiter amber")
+    names.push("Orbiter violet")
+    names.push("Orbiter green")
+    names.push("Orbiter white")
+    names.push("Orbiter rose")
+    add_orbit_ring(mut objs, "ring", colors, names, 9u64, dur, 20u64, 0.0, 0.42, -0.15, 2.75, 0.0, 0.34, 0.35, 1.15, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, 6.0, 2.0, 1.02, 0.4, 1.0),
+        kc(4000u64, -6.0, -2.0, 1.07, -0.4, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Crimson backdrop", 0u64, dur, "backdrop_crimson", bg_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_logo", "HEMOCUT", 250u64, 3750u64, "HEMOCUT", "#f4f1ec", 0.0, -352.0, 6.6, slam_keys(3750u64, 0.0, -352.0, 6.6, 9.2))]),
+        overlay_track("t_sub", "Tagline", [text_clip("c_tagline", "AI video + 3D", 900u64, 3100u64, "AI VIDEO + 3D FROM YOUR PHONE", "#57e6ff", 0.0, 424.0, 2.0, fade_keys(3100u64, 3100u64, 0.0, 424.0, 2.0, 260u64, 260u64, 1.7))]),
+        overlay_track("t_tag", "Kicker", [text_clip("c_kicker", "Cut direct render", 1300u64, 2700u64, "CUT. DIRECT. RENDER.", "#ffb547", 0.0, 492.0, 1.5, fade_keys(2700u64, 2700u64, 0.0, 492.0, 1.5, 220u64, 220u64, 1.3))]),
+    ]
+    Project {
+        name: "02 Reveal - Hemocut", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#06050b", background2: "#1c0812", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 1.25, z: 6.2, rx: -9.0, ry: 10.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+fn shot_director() -> Project {
+    let dur = 6000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, -10.0, 8.0, 1.06, -0.7, 1.0),
+        kc(3000u64, 2.0, 0.0, 1.08, 0.0, 1.0),
+        kc(6000u64, 10.0, -8.0, 1.10, 0.6, 1.0),
+    ]
+    let objs = corner_cubes(dur, "#57e6ff", "#ffb547", 0.46)
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Director footage", [image_clip("c_director", "Director pair", 0u64, dur, "director_pair", img_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_ai", "AI Director", 220u64, 5600u64, "AI DIRECTOR", "#f4f1ec", 0.0, -452.0, 4.5, slam_keys(5600u64, 0.0, -452.0, 4.5, 3.4))]),
+        overlay_track("t_sub", "Flow", [text_clip("c_flow", "Prompt plan apply", 650u64, 5150u64, "PROMPT > PLAN > APPLY", "#57e6ff", 0.0, 452.0, 1.9, fade_keys(5150u64, 5150u64, 0.0, 452.0, 1.9, 220u64, 220u64, 1.6))]),
+    ]
+    Project {
+        name: "03 Director - Prompt Plan Apply", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05070d", background2: "#0a0c1c", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+fn shot_3d() -> Project {
+    let dur = 6000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 8.0, 6.0, 1.06, -0.6, 1.0),
+        kc(3000u64, -2.0, 0.0, 1.08, 0.0, 1.0),
+        kc(6000u64, -8.0, -6.0, 1.10, 0.6, 1.0),
+    ]
+    let objs: Vec<SceneObject> = []
+    // A pair of cubes hovering in the gap between the desktop card and the phone.
+    let k1 = orbit_keys(dur, 18, 1.48, 0.42, 0.2, 0.34, 0.2, 0.16, 1.4, 25.0, 10.0, 0.40, 0.40, 0.40)
+    let k2 = orbit_keys(dur, 18, 1.54, -0.55, 0.15, 0.30, 2.0, 0.14, -1.1, 18.0, 20.0, 0.32, 0.32, 0.32)
+    objs.push(box("gap_cyan", "Gap cube cyan", "#57e6ff", 1.0, 1.48, 0.42, 0.2, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, dur, k1))
+    objs.push(box("gap_amber", "Gap cube amber", "#ffb547", 1.0, 1.54, -0.55, 0.15, 0.0, 0.0, 0.0, 0.32, 0.32, 0.32, dur, k2))
+    let top = corner_cubes(dur, "#ffb547", "#8b6cff", 0.44)
+    for o in move top { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "3D scene footage", [image_clip("c_scene", "Scene duo", 0u64, dur, "scene_duo", img_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_3d", "3D in your pocket", 220u64, 5600u64, "3D IN YOUR POCKET", "#f4f1ec", 0.0, -450.0, 3.5, slam_keys(5600u64, 0.0, -450.0, 3.5, 2.6))]),
+        overlay_track("t_sub", "Spec", [text_clip("c_spec", "Boxes planes lit", 650u64, 5150u64, "BOXES + PLANES // KEYFRAMED // LIT", "#ffb547", 0.0, 452.0, 1.5, fade_keys(5150u64, 5150u64, 0.0, 452.0, 1.5, 220u64, 220u64, 1.25))]),
+    ]
+    Project {
+        name: "04 3D In Your Pocket", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05070d", background2: "#130a1e", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+fn shot_mobile() -> Project {
+    let dur = 6000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 6.0, 1.04, -0.5, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.07, 0.0, 1.0),
+        kc(6000u64, 0.0, -6.0, 1.10, 0.5, 1.0),
+    ]
+    let objs = corner_cubes(dur, "#57e6ff", "#ff2e51", 0.44)
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Mobile footage", [image_clip("c_mobile", "Mobile trio", 0u64, dur, "mobile_trio", img_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_phone", "Built for the phone", 220u64, 5600u64, "BUILT FOR THE PHONE", "#f4f1ec", 0.0, -452.0, 3.5, slam_keys(5600u64, 0.0, -452.0, 3.5, 2.6))]),
+        overlay_track("t_sub", "Touch", [text_clip("c_touch", "Touch timeline", 650u64, 5150u64, "TOUCH TIMELINE // DIRECTOR // PREVIEW", "#57e6ff", 0.0, 452.0, 1.5, fade_keys(5150u64, 5150u64, 0.0, 452.0, 1.5, 220u64, 220u64, 1.25))]),
+    ]
+    Project {
+        name: "05 Built For The Phone", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05050a", background2: "#140811", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+fn timeline_bar(
+    id: str,
+    color: str,
+    target_x: f64,
+    y: f64,
+    z: f64,
+    sx: f64,
+    dur_ms: u64,
+    from_x: f64,
+) -> SceneObject {
+    let keys: Vec<ObjectKey> = [
+        ko(0u64, target_x + from_x, y, z - 0.3, 0.0, 18.0, 0.0, sx * 0.55, 0.26, 0.32),
+        ko(360u64, target_x - from_x * 0.08, y, z + 0.12, 0.0, -8.0, 0.0, sx * 1.05, 0.31, 0.37),
+        ko(700u64, target_x, y, z, 0.0, 4.0, 0.0, sx, 0.28, 0.35),
+        ko(1700u64, target_x + 0.10, y + 0.04, z, 7.0, -6.0, 0.0, sx, 0.28, 0.35),
+        ko(2800u64, target_x - 0.08, y - 0.03, z, -6.0, 7.0, 0.0, sx, 0.28, 0.35),
+        ko(dur_ms, target_x, y, z, 0.0, 2.0, 0.0, sx, 0.28, 0.35),
+    ]
+    box(id, id, color, 1.0, target_x, y, z, 0.0, 0.0, 0.0, sx, 0.28, 0.35, dur_ms, keys)
+}
+
+fn shot_features() -> Project {
+    let dur = 4000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#1a0f2b", 0.92, -1.85, -1.2, 34.0, 34.0))
+    let ys: [f64; 6] = [-1.2, -0.72, -0.24, 0.24, 0.72, 1.2]
+    objs.push(timeline_bar("bar_r0a", "#ff2e51", -1.0, ys[0], -0.05, 2.6, dur, -4.2))
+    objs.push(timeline_bar("bar_r0b", "#ff5c76", 1.55, ys[0], -0.05, 2.2, dur, 4.2))
+    objs.push(timeline_bar("bar_r1a", "#57e6ff", -1.6, ys[1], 0.05, 1.9, dur, 4.4))
+    objs.push(timeline_bar("bar_r1b", "#8b6cff", 0.75, ys[1], 0.05, 3.1, dur, -4.4))
+    objs.push(timeline_bar("bar_r2a", "#ffb547", -0.7, ys[2], -0.10, 3.3, dur, -4.0))
+    objs.push(timeline_bar("bar_r2b", "#ff2e51", 2.3, ys[2], -0.10, 1.0, dur, 4.0))
+    objs.push(timeline_bar("bar_r3a", "#8b6cff", -1.9, ys[3], 0.08, 1.2, dur, 4.2))
+    objs.push(timeline_bar("bar_r3b", "#57e6ff", 1.2, ys[3], 0.08, 3.8, dur, -4.2))
+    objs.push(timeline_bar("bar_r4a", "#6ee7a8", -0.9, ys[4], -0.05, 3.6, dur, -4.3))
+    objs.push(timeline_bar("bar_r4b", "#ffb547", 2.2, ys[4], -0.05, 0.9, dur, 4.3))
+    objs.push(timeline_bar("bar_r5a", "#f4f1ec", -1.7, ys[5], 0.0, 1.4, dur, 4.5))
+    objs.push(timeline_bar("bar_r5b", "#ff2e51", 0.6, ys[5], 0.0, 3.0, dur, -4.5))
+    // Playhead slides across the timeline in front of the bars.
+    let ph_keys: Vec<ObjectKey> = []
+    for i in 0..=16u64 {
+        let t = dur * i / 16u64
+        let u = i.to_f64() / 16.0
+        let x = -3.8 + 7.6 * u
+        ph_keys.push(ko(t, x, -0.05, 0.55, 0.0, -12.0, 6.0, 0.08, 3.35, 0.26))
+    }
+    objs.push(box("playhead", "Playhead", "#f4f1ec", 0.95, 0.0, -0.05, 0.55, 0.0, -12.0, 6.0, 0.08, 3.35, 0.26, dur, ph_keys))
+    let colors: Vec<str> = []
+    colors.push("#57e6ff")
+    colors.push("#ffb547")
+    colors.push("#8b6cff")
+    colors.push("#6ee7a8")
+    colors.push("#f4f1ec")
+    colors.push("#ff5c76")
+    let names: Vec<str> = []
+    names.push("Fly cyan")
+    names.push("Fly amber")
+    names.push("Fly violet")
+    names.push("Fly green")
+    names.push("Fly white")
+    names.push("Fly rose")
+    add_orbit_ring(mut objs, "fly", colors, names, 6u64, dur, 16u64, 0.0, 0.2, -1.6, 3.55, 1.0, 0.38, 0.30, -1.2, 1.0)
+
+    let word_clips: Vec<Clip> = []
+    word_clips.push(text_clip("c_word0", "KEYFRAMES", 0u64, 1000u64, "KEYFRAMES", "#f4f1ec", 0.0, -34.0, 5.3, [
+        kc(0u64, 0.0, -14.0, 3.6, 0.0, 0.0), kc(120u64, 0.0, -34.0, 5.7, 0.0, 1.0), kc(780u64, 0.0, -34.0, 5.3, 0.0, 1.0), kc(1000u64, 0.0, -44.0, 6.0, 0.0, 0.0),
+    ]))
+    word_clips.push(text_clip("c_word1", "TITLES", 1000u64, 1000u64, "TITLES", "#57e6ff", 0.0, -34.0, 5.3, [
+        kc(0u64, 0.0, -14.0, 3.6, 0.0, 0.0), kc(120u64, 0.0, -34.0, 5.7, 0.0, 1.0), kc(780u64, 0.0, -34.0, 5.3, 0.0, 1.0), kc(1000u64, 0.0, -44.0, 6.0, 0.0, 0.0),
+    ]))
+    word_clips.push(text_clip("c_word2", "3D SCENE", 2000u64, 1000u64, "3D SCENE", "#ffb547", 0.0, -34.0, 5.3, [
+        kc(0u64, 0.0, -14.0, 3.6, 0.0, 0.0), kc(120u64, 0.0, -34.0, 5.7, 0.0, 1.0), kc(780u64, 0.0, -34.0, 5.3, 0.0, 1.0), kc(1000u64, 0.0, -44.0, 6.0, 0.0, 0.0),
+    ]))
+    word_clips.push(text_clip("c_word3", "INSTANT", 3000u64, 1000u64, "INSTANT", "#6ee7a8", 0.0, -34.0, 5.3, [
+        kc(0u64, 0.0, -14.0, 3.6, 0.0, 0.0), kc(120u64, 0.0, -34.0, 5.7, 0.0, 1.0), kc(780u64, 0.0, -34.0, 5.3, 0.0, 1.0), kc(1000u64, 0.0, -44.0, 6.0, 0.0, 0.0),
+    ]))
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, -4.0, 2.0, 1.02, -0.5, 1.0),
+        kc(4000u64, 4.0, -2.0, 1.07, 0.5, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Crimson backdrop", 0u64, dur, "backdrop_crimson", bg_keys)]),
+        overlay_track("t_words", "Feature words", word_clips),
+        overlay_track("t_caption", "Caption", [text_clip("c_caption", "Everything is a layer", 120u64, 3750u64, "ONE TIMELINE // EVERYTHING IS A LAYER", "#ff2e51", 0.0, -438.0, 1.35, fade_keys(3750u64, 3750u64, 0.0, -438.0, 1.35, 220u64, 220u64, 1.1))]),
+    ]
+    Project {
+        name: "06 Feature Blitz", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05050a", background2: "#1a0a12", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 1.2, z: 6.8, rx: -10.0, ry: 0.0, fov: 52.0 }, objects: objs },
+    }
+}
+
+fn shot_export() -> Project {
+    let dur = 4000u64
+    let keys_a: Vec<ClipKey> = [
+        kc(0u64, 6.0, 5.0, 1.06, -0.5, 1.0),
+        kc(2000u64, -6.0, -4.0, 1.09, 0.5, 1.0),
+    ]
+    let keys_b: Vec<ClipKey> = [
+        kc(0u64, -6.0, 5.0, 1.06, 0.5, 1.0),
+        kc(2000u64, 6.0, -4.0, 1.09, -0.5, 1.0),
+    ]
+    let objs = corner_cubes(dur, "#6ee7a8", "#ffb547", 0.44)
+    let head_a = text_clip("c_drop", "Drop footage", 0u64, 2000u64, "DROP FOOTAGE", "#f4f1ec", 0.0, -450.0, 4.0, [
+        kc(0u64, 0.0, -432.0, 3.3, 0.0, 0.0), kc(160u64, 0.0, -450.0, 4.3, 0.0, 1.0), kc(1500u64, 0.0, -450.0, 4.0, 0.0, 1.0), kc(1900u64, 0.0, -458.0, 4.1, 0.0, 0.0),
+    ])
+    let head_b = text_clip("c_render", "Render to MP4", 2000u64, 2000u64, "RENDER TO MP4", "#f4f1ec", 0.0, -450.0, 4.2, [
+        kc(0u64, 0.0, -432.0, 3.5, 0.0, 0.0), kc(160u64, 0.0, -450.0, 4.5, 0.0, 1.0), kc(1500u64, 0.0, -450.0, 4.2, 0.0, 1.0), kc(1900u64, 0.0, -458.0, 4.3, 0.0, 0.0),
+    ])
+    let sub_a = text_clip("c_photos", "Photos to layers", 120u64, 1800u64, "PHOTOS + VIDEO > LAYERS", "#6ee7a8", 0.0, 452.0, 1.6, fade_keys(1800u64, 1800u64, 0.0, 452.0, 1.6, 200u64, 200u64, 1.3))
+    let sub_b = text_clip("c_mp4", "4K UHD 60 fps", 2120u64, 1800u64, "4K UHD // 60 FPS // FROM YOUR PHONE", "#ffb547", 0.0, 452.0, 1.5, fade_keys(1800u64, 1800u64, 0.0, 452.0, 1.5, 200u64, 200u64, 1.25))
+    let headers: Vec<Clip> = []
+    headers.push(head_a)
+    headers.push(head_b)
+    let subs: Vec<Clip> = []
+    subs.push(sub_a)
+    subs.push(sub_b)
+    let clips: Vec<Clip> = []
+    clips.push(image_clip("c_media_pair", "Media pair", 0u64, 2000u64, "media_pair", keys_a))
+    clips.push(image_clip("c_export_pair", "Export pair 4K", 2000u64, 2000u64, "export_pair", keys_b))
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Footage", clips),
+        overlay_track("t_headers", "Headers", headers),
+        overlay_track("t_subs", "Subtitles", subs),
+    ]
+    Project {
+        name: "07 Drop Cut Render", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#040a0c", background2: "#0b141a", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+fn shot_end() -> Project {
+    let dur = 6000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#201235", 0.94, -1.5, -0.6, 38.0, 38.0))
+    objs.push(plane("runway", "Crimson runway", "#3b0b19", 0.9, -1.47, 0.2, 2.2, 22.0))
+    for i in 0..8u64 {
+        let x = (i.to_f64() - 3.5) * 1.0
+        let h = 0.8 + 0.45 * ((i * 5u64 + 2u64) % 4u64).to_f64()
+        let c = if i % 2u64 == 0u64 { "#311c5e" } else { "#5e2238" }
+        objs.push(pillar("end_pillar_$i", x, -3.2, h, c, 80u64 + i * 40u64, dur, 0.30))
+    }
+    let h_objs = h_mark_objects(dur, 36u64, 12.0, 26.0, 8.0, 0.26, 1.06, 1.0)
+    for o in move h_objs { objs.push(o) }
+    let colors: Vec<str> = []
+    colors.push("#ff2e51")
+    colors.push("#ffb547")
+    colors.push("#57e6ff")
+    colors.push("#8b6cff")
+    colors.push("#6ee7a8")
+    colors.push("#f4f1ec")
+    let names: Vec<str> = []
+    names.push("Inner rose")
+    names.push("Inner amber")
+    names.push("Inner cyan")
+    names.push("Inner violet")
+    names.push("Inner green")
+    names.push("Inner white")
+    add_orbit_ring(mut objs, "inner", colors, names, 6u64, dur, 30u64, 0.0, 0.35, -0.2, 2.35, 0.2, 0.32, 0.36, 1.0, 1.0)
+    add_orbit_ring(mut objs, "outer", colors, names, 6u64, dur, 30u64, 0.0, 0.50, -0.1, 3.05, 1.0, 0.30, 0.30, -0.8, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 4.0, 1.02, -0.3, 1.0),
+        kc(6000u64, 0.0, -4.0, 1.08, 0.3, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Crimson backdrop", 0u64, dur, "backdrop_crimson", bg_keys)]),
+        overlay_track("t_title", "Title", [text_clip("c_brand", "HEMOCUT", 250u64, 5650u64, "HEMOCUT", "#f4f1ec", 0.0, -348.0, 6.5, slam_keys(5650u64, 0.0, -348.0, 6.5, 9.0))]),
+        overlay_track("t_tag", "Tagline", [text_clip("c_end_tag", "AI video + 3D", 800u64, 5000u64, "AI VIDEO + 3D FROM YOUR PHONE", "#57e6ff", 0.0, 408.0, 2.0, fade_keys(5000u64, 5000u64, 0.0, 408.0, 2.0, 260u64, 300u64, 1.7))]),
+        overlay_track("t_kick", "Kicker", [text_clip("c_end_kick", "Cut direct render", 1200u64, 4600u64, "CUT. DIRECT. RENDER.", "#ffb547", 0.0, 486.0, 1.5, fade_keys(4600u64, 4600u64, 0.0, 486.0, 1.5, 240u64, 260u64, 1.3))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_end_top", "v0.1 built on Blood", 450u64, 5300u64, "v0.1 // BUILT ON THE BLOOD ENGINE", "#8b6cff", 0.0, -470.0, 1.2, fade_keys(5300u64, 5300u64, 0.0, -470.0, 1.2, 260u64, 260u64, 1.1))]),
+    ]
+    Project {
+        name: "08 End Card", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#06050b", background2: "#1e0913", tracks,
+        scene: Scene { camera: Camera { x: 0.0, y: 1.3, z: 6.2, rx: -9.0, ry: 8.0, fov: 50.0 }, objects: objs },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Build entry points
+// ---------------------------------------------------------------------------
+
+fn write_bytes(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { Error } {
+    try { std.sys.Fs.write(path, bytes)? } catch {
+        _ => fail Error.Msg { detail: "could not write $path" }
+    }
+}
+
+fn mkdirs(path: str) needs { std.sys.Fs } fails { Error } {
+    try { std.sys.Fs.make_dir_all(path)? } catch {
+        _ => fail Error.Msg { detail: "could not create directory $path" }
+    }
+}
+
+fn write_shot(shots_dir: str, id: str, dur_ms: u64, p: Project) needs { std.sys.Fs } fails { Error } {
+    let json = std.json.encode(p)
+    write_bytes("$shots_dir/$id.json", std.bytes.of_str(json))?
+    let _ = dur_ms
+}
+
+pub fn build(out_dir: str, assets_dir: str, footage_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { Error } {
+    let media_dir = "$out_dir/media"
+    let shots_dir = "$out_dir/shots"
+    mkdirs(media_dir)?
+    mkdirs(shots_dir)?
+
+    std.sys.Stdio.eprintln("factory: compositing screenshot footage...")
+    make_director_pair(assets_dir, footage_dir, media_dir, "director_pair", 1u64, "#57e6ff", "#6ee7a8")?
+    make_scene_duo(assets_dir, footage_dir, media_dir, "scene_duo", 2u64, "#ffb547", "#8b6cff")?
+    make_mobile_trio(assets_dir, footage_dir, media_dir, "mobile_trio", 0u64, "#57e6ff", "#ff2e51", "#ffb547")?
+    make_media_pair(assets_dir, footage_dir, media_dir, "media_pair", 3u64, "#6ee7a8", "#57e6ff")?
+    make_desktop_card(assets_dir, footage_dir, media_dir, "stage_card", "desktop-stage.webp", 0u64, "#ff2e51")?
+    make_export_pair(assets_dir, footage_dir, media_dir, "export_pair", 0u64, "#ff2e51", "#57e6ff")?
+    make_backdrop(media_dir, "backdrop_crimson", 0u64)?
+
+    std.sys.Stdio.eprintln("factory: writing 8 shot projects...")
+    write_shot(shots_dir, "01_hook", 4000u64, shot_hook())?
+    write_shot(shots_dir, "02_reveal", 4000u64, shot_reveal())?
+    write_shot(shots_dir, "03_director", 6000u64, shot_director())?
+    write_shot(shots_dir, "04_3d", 6000u64, shot_3d())?
+    write_shot(shots_dir, "05_mobile", 6000u64, shot_mobile())?
+    write_shot(shots_dir, "06_features", 4000u64, shot_features())?
+    write_shot(shots_dir, "07_export", 4000u64, shot_export())?
+    write_shot(shots_dir, "08_end", 6000u64, shot_end())?
+
+    let plan = "id\tdur_ms\tfps\twidth\theight\tproject\tvideo\n"
+    plan.push("01_hook\t4000\t30\t1920\t1080\tshots/01_hook.json\tshots/01_hook.mp4\n")
+    plan.push("02_reveal\t4000\t30\t1920\t1080\tshots/02_reveal.json\tshots/02_reveal.mp4\n")
+    plan.push("03_director\t6000\t30\t1920\t1080\tshots/03_director.json\tshots/03_director.mp4\n")
+    plan.push("04_3d\t6000\t30\t1920\t1080\tshots/04_3d.json\tshots/04_3d.mp4\n")
+    plan.push("05_mobile\t6000\t30\t1920\t1080\tshots/05_mobile.json\tshots/05_mobile.mp4\n")
+    plan.push("06_features\t4000\t30\t1920\t1080\tshots/06_features.json\tshots/06_features.mp4\n")
+    plan.push("07_export\t4000\t30\t1920\t1080\tshots/07_export.json\tshots/07_export.mp4\n")
+    plan.push("08_end\t6000\t30\t1920\t1080\tshots/08_end.json\tshots/08_end.mp4\n")
+    write_bytes("$out_dir/plan.tsv", std.bytes.of_str(plan))?
+    write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(creative_brief()))?
+    std.sys.Stdio.eprintln("factory: synthesizing 40 s soundtrack in Blood...")
+    write_soundtrack("$out_dir/soundtrack.wav", 40_000u64)?
+    std.sys.Stdio.eprintln("factory: 7 media frames, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
+}
+
+fn creative_brief() -> str {
+    let b = "# Hemocut promo - generated creative brief\n\n"
+    b.push("Title: CUT THE NIGHT - Hemocut launch trailer\n")
+    b.push("Format: 1920x1080, 30 fps, 40 s, 120 BPM, 8 shots, H.264 + AAC\n")
+    b.push("Engine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\n")
+    b.push("Palette: ink #07070b, crimson #ff2e51, amber #ffb547, cyan #57e6ff, violet #8b6cff, green #6ee7a8, paper #f4f1ec\n")
+    b.push("Shots: 01 Hook (Cut the Night) | 02 Reveal (Hemocut H mark) | 03 AI Director | 04 3D In Your Pocket | 05 Built For The Phone | 06 Feature Blitz | 07 Drop Cut Render | 08 End Card\n")
+    b
+}

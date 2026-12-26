@@ -1,0 +1,284 @@
+/// Original Blood-synthesized soundtrack for the Hemocut promo: 120 BPM synthwave
+/// in A minor, 48 kHz stereo 16-bit PCM WAV. No samples, no dependencies.
+///
+/// 20 bars (40 s), chord progression A minor: Am Am F G | Am F C G | Am F C G |
+/// Am F G Am | F C G Am. Shots land on bar lines at 0, 4, 8, 14, 20, 26, 30,
+/// 34, and 40 seconds.
+namespace hemocut_factory;
+
+const SR: u64 = 48_000u64;
+
+fn chord_idx(bar: u64) -> u64 {
+    let m: [u64; 20] = [0u64, 0u64, 1u64, 3u64, 0u64, 1u64, 2u64, 3u64, 0u64, 1u64, 2u64, 3u64, 0u64, 1u64, 3u64, 0u64, 1u64, 2u64, 3u64, 0u64]
+    m[bar % 20u64]
+}
+
+fn chord_root(c: u64) -> f64 {
+    if c == 0u64 { 55.0 } else if c == 1u64 { 43.654 } else if c == 2u64 { 65.406 } else { 48.999 }
+}
+
+fn chord_tone(c: u64, i: u64) -> f64 {
+    if c == 0u64 {
+        if i == 0u64 { 110.0 } else if i == 1u64 { 130.813 } else { 164.814 }
+    } else if c == 1u64 {
+        if i == 0u64 { 87.307 } else if i == 1u64 { 110.0 } else { 130.813 }
+    } else if c == 2u64 {
+        if i == 0u64 { 130.813 } else if i == 1u64 { 164.814 } else { 196.0 }
+    } else {
+        if i == 0u64 { 98.0 } else if i == 1u64 { 123.471 } else { 146.832 }
+    }
+}
+
+fn arp_tone(c: u64, i: u64) -> f64 {
+    if c == 0u64 {
+        if i == 0u64 { 220.0 } else if i == 1u64 { 261.626 } else if i == 2u64 { 329.628 } else { 440.0 }
+    } else if c == 1u64 {
+        if i == 0u64 { 174.614 } else if i == 1u64 { 220.0 } else if i == 2u64 { 261.626 } else { 349.228 }
+    } else if c == 2u64 {
+        if i == 0u64 { 261.626 } else if i == 1u64 { 329.628 } else if i == 2u64 { 392.0 } else { 523.251 }
+    } else {
+        if i == 0u64 { 196.0 } else if i == 1u64 { 246.942 } else if i == 2u64 { 293.665 } else { 392.0 }
+    }
+}
+
+fn semitone_ratio(s: u64) -> f64 {
+    if s == 12u64 { 2.0 } else if s == 7u64 { 1.498307 } else if s == 5u64 { 1.33484 } else if s == 10u64 { 1.781797 } else if s == 3u64 { 1.189207 } else { 1.0 }
+}
+
+fn bass_semi(step: u64) -> u64 {
+    let p: [u64; 16] = [0u64, 0u64, 12u64, 0u64, 7u64, 0u64, 12u64, 7u64, 0u64, 0u64, 12u64, 0u64, 7u64, 12u64, 7u64, 5u64]
+    p[step % 16u64]
+}
+
+fn arp_step(step: u64) -> u64 {
+    let p: [u64; 16] = [0u64, 1u64, 2u64, 3u64, 2u64, 1u64, 2u64, 3u64, 0u64, 2u64, 1u64, 3u64, 0u64, 1u64, 2u64, 3u64]
+    p[step % 16u64]
+}
+
+@overflow(wrap)
+fn noise(i: u64) -> f64 {
+    let x = (i + 0x9e3779b97f4a7c15u64)
+    let y = (x ^ (x >> 30u64)) * 0xbf58476d1ce4e5b9u64
+    let z = (y ^ (y >> 27u64)) * 0x94d049bb133111ebu64
+    let w = z ^ (z >> 31u64)
+    (w % 2001u64).to_f64() / 1000.0 - 1.0
+}
+
+fn saw(x: f64) -> f64 {
+    2.0 * (x - x.floor()) - 1.0
+}
+
+fn clampf(v: f64, lo: f64, hi: f64) -> f64 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+fn impact_time(k: u64) -> f64 {
+    if k == 0u64 { 0.0 } else if k == 1u64 { 4.0 } else if k == 2u64 { 8.0 } else if k == 3u64 { 14.0 } else if k == 4u64 { 20.0 } else if k == 5u64 { 26.0 } else if k == 6u64 { 30.0 } else if k == 7u64 { 34.0 } else { 38.0 }
+}
+
+fn impact_amp(k: u64) -> f64 {
+    if k == 0u64 { 0.72 } else if k == 1u64 { 1.0 } else if k == 2u64 { 0.55 } else if k == 3u64 { 0.5 } else if k == 4u64 { 0.52 } else if k == 5u64 { 0.55 } else if k == 6u64 { 0.78 } else if k == 7u64 { 0.9 } else { 0.88 }
+}
+
+fn riser_sample(t: f64, t0: f64, t1: f64, hp: f64) -> f64 {
+    if t < t0 || t >= t1 { return 0.0 }
+    let dur = t1 - t0
+    let u = (t - t0) / dur
+    let sweep_phase = dur * (180.0 * u + 1100.0 * u * u * u / 3.0)
+    let tone = std.f64.sin(TAU * sweep_phase) * 0.25
+    (hp * 0.38 + tone) * u * u * 0.34
+}
+
+fn push_u16(mut out: Vec<u8>, v: u32) {
+    out.push((v & 0xffu32).to_u8())
+    out.push(((v >> 8u32) & 0xffu32).to_u8())
+}
+
+fn push_u32(mut out: Vec<u8>, v: u32) {
+    out.push((v & 0xffu32).to_u8())
+    out.push(((v >> 8u32) & 0xffu32).to_u8())
+    out.push(((v >> 16u32) & 0xffu32).to_u8())
+    out.push(((v >> 24u32) & 0xffu32).to_u8())
+}
+
+fn push_ascii(mut out: Vec<u8>, s: str) {
+    let n = s.len()
+    for i in 0..n {
+        out.push(s.byte(i))
+    }
+}
+
+/// Synthesize `total_ms` of stereo 120 BPM synthwave and write a 48 kHz PCM16 WAV.
+pub fn write_soundtrack(path: str, total_ms: u64) needs { std.sys.Fs } fails { Error } {
+    let total = (total_ms * SR) / 1000u64
+    let stereo = Vec.with_capacity<f64>(total * 2u64)
+    let pad_l = 0.0
+    let pad_r = 0.0
+    let bass_lp = 0.0
+    let prev_n = 0.0
+    let peak = 0.0
+
+    for i in 0..total {
+        let t = i.to_f64() / SR.to_f64()
+        let n = noise(i)
+        let hp = n - prev_n
+        prev_n = n
+        let l = 0.0
+        let r = 0.0
+        let drums_on = t >= 4.0 && t < 38.0
+        let duck = if drums_on { 1.0 - 0.30 * (-(t % 0.5) * 16.0).exp() } else { 1.0 }
+
+        // --- Kick: four on the floor from the drop at 4 s to the final bar ---
+        if drums_on {
+            let ph = t % 0.5
+            let env = (-ph * 17.0).exp()
+            let sweep = 48.0 * ph + (135.0 / 38.0) * (1.0 - (-ph * 38.0).exp())
+            let k = std.f64.sin(TAU * sweep) * env * 0.92
+            l += k
+            r += k
+        }
+
+        // --- Snare / clap on beats 2 and 4 ---
+        if t >= 4.0 && t < 38.0 {
+            let sp = (t + 0.5) % 1.0
+            if sp < 0.22 {
+                let env = (-sp * 26.0).exp()
+                let tone = std.f64.sin(TAU * 185.0 * sp) * 0.45
+                let sn = (n * 0.85 + hp * 0.35 + tone) * env * 0.40
+                l += sn
+                r += sn
+            }
+        }
+
+        // --- Closed hats on 8ths, extra 16ths from bar 6 ---
+        if t >= 4.0 && t < 39.5 {
+            let hph = t % 0.25
+            let henv = (-hph * 75.0).exp()
+            let beat8 = (t / 0.25).floor().to_u64()
+            let acc = if beat8 % 2u64 == 1u64 { 1.0 } else { 0.58 }
+            let h = hp * henv * 0.15 * acc
+            l += h * 0.86
+            r += h * 1.0
+            if t >= 12.0 {
+                let hp16 = (t + 0.125) % 0.25
+                let h16 = hp * (-hp16 * 120.0).exp() * 0.065
+                l += h16
+                r += h16 * 0.82
+            }
+        }
+
+        // --- Driving 16th-note bass following the chord root ---
+        if t >= 4.0 && t < 39.4 {
+            let bar = (t / 2.0).floor().to_u64()
+            let c = chord_idx(bar)
+            let step = (t / 0.125).floor().to_u64()
+            let ph = t - step.to_f64() * 0.125
+            let freq = chord_root(c) * semitone_ratio(bass_semi(step))
+            let raw = saw(freq * ph)
+            bass_lp = bass_lp + (raw - bass_lp) * 0.09
+            let env = (-ph * 14.0).exp() * 0.75 + 0.25
+            let sub = std.f64.sin(TAU * chord_root(c) * ph) * 0.35
+            let b = (bass_lp * 0.58 + sub * 0.62) * env * 0.56 * duck
+            l += b
+            r += b
+        }
+
+        // --- Warm detuned saw pad on the bar's chord ---
+        let bar2 = (t / 2.0).floor().to_u64()
+        let cp = chord_idx(bar2)
+        let local = t % 2.0
+        let pad_env = clampf(local / 0.25, 0.0, 1.0) * clampf((2.0 - local) / 0.35, 0.0, 1.0)
+        let f1 = chord_tone(cp, 0u64)
+        let f2 = chord_tone(cp, 1u64)
+        let f3 = chord_tone(cp, 2u64)
+        let det_l = 1.004
+        let det_r = 0.996
+        let sl = saw(f1 * det_l * t) + saw(f2 * det_l * t) + saw(f3 * det_l * t)
+        let sr2 = saw(f1 * det_r * t) + saw(f2 * det_r * t) + saw(f3 * det_r * t)
+        pad_l = pad_l + (sl - pad_l) * 0.075
+        pad_r = pad_r + (sr2 - pad_r) * 0.075
+        let pad_gain = 0.050 * pad_env * (if t >= 34.0 { 1.25 } else { 1.0 })
+        l += pad_l * pad_gain * (if drums_on { 0.55 + 0.45 * duck } else { 1.0 })
+        r += pad_r * pad_gain * (if drums_on { 0.55 + 0.45 * duck } else { 1.0 })
+
+        // --- Glittering 16th-note pluck arp (ping-pong) ---
+        if t >= 4.0 && t < 39.6 {
+            let bar3 = (t / 2.0).floor().to_u64()
+            let ca = chord_idx(bar3)
+            let step = (t / 0.125).floor().to_u64()
+            let ph = t - step.to_f64() * 0.125
+            let note = arp_tone(ca, arp_step(step))
+            let env = (-ph * 21.0).exp()
+            let w = std.f64.sin(TAU * note * ph) + 0.30 * std.f64.sin(TAU * 2.0 * note * ph)
+            let gain = 0.095 * env * duck * (if t >= 8.0 { 1.0 } else { 0.7 })
+            let odd = step % 2u64 == 1u64
+            if odd {
+                l += w * gain * 0.42
+                r += w * gain * 1.0
+            } else {
+                l += w * gain * 1.0
+                r += w * gain * 0.42
+            }
+        }
+
+        // --- Risers into the drops ---
+        let ri = riser_sample(t, 1.0, 4.0, hp) * 1.0
+        let ri2 = riser_sample(t, 25.0, 30.0, hp)
+        let ri3 = riser_sample(t, 32.0, 34.0, hp)
+        let ri4 = riser_sample(t, 36.0, 38.0, hp)
+        l += ri + ri2 + ri3 + ri4
+        r += ri + ri2 + ri3 + ri4
+
+        // --- Sub impacts on every shot boundary ---
+        let boom = 0.0
+        for k in 0..9u64 {
+            let ti = impact_time(k)
+            if t >= ti && t - ti < 2.6 {
+                let ph = t - ti
+                let amp = impact_amp(k)
+                let sweep = 42.0 * ph + (70.0 / 14.0) * (1.0 - (-ph * 14.0).exp())
+                let body = std.f64.sin(TAU * sweep) * (-ph * 3.4).exp() * 0.58
+                let click = n * (-ph * 55.0).exp() * 0.18
+                boom += (body + click) * amp
+            }
+        }
+        l += boom
+        r += boom
+
+        // --- Master fade at the tail ---
+        let fade = if t > 39.3 { clampf((39.95 - t) / 0.65, 0.0, 1.0) } else { 1.0 }
+        let fl = l * fade
+        let fr = r * fade
+        if fl.abs() > peak { peak = fl.abs() }
+        if fr.abs() > peak { peak = fr.abs() }
+        stereo.push(fl)
+        stereo.push(fr)
+    }
+
+    let gain = if peak > 0.94 { 0.94 / peak } else { 1.0 }
+    let data_bytes: u32 = (total * 4u64).to_u32()
+    let out = Vec.with_capacity<u8>(44u64 + data_bytes.to_u64())
+    push_ascii(mut out, "RIFF")
+    push_u32(mut out, 36u32 + data_bytes)
+    push_ascii(mut out, "WAVE")
+    push_ascii(mut out, "fmt ")
+    push_u32(mut out, 16u32)
+    push_u16(mut out, 1u32)
+    push_u16(mut out, 2u32)
+    push_u32(mut out, SR.to_u32())
+    push_u32(mut out, SR.to_u32() * 4u32)
+    push_u16(mut out, 4u32)
+    push_u16(mut out, 16u32)
+    push_ascii(mut out, "data")
+    push_u32(mut out, data_bytes)
+    for i in 0..stereo.len() {
+        let v = clampf(stereo[i] * gain, -1.0, 1.0)
+        let s = (v * 32767.0).floor().to_i32()
+        let u = s & 0xffff
+        out.push((u & 0xff).to_u8())
+        out.push(((u >> 8) & 0xff).to_u8())
+    }
+    try { std.sys.Fs.write(path, out)? } catch {
+        _ => fail Error.Msg { detail: "could not write soundtrack $path" }
+    }
+}

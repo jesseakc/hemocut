@@ -11,3 +11,7 @@ node_modules/
 __pycache__/
 .venv/
 /tmp/
+
+# Generated promo factory output
+factory/build/
+factory/out/

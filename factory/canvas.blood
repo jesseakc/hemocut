@@ -1,0 +1,261 @@
+/// Pure-Blood canvas compositing for Hemocut factory footage: branded backdrops,
+/// anti-aliased rounded screenshot cards, phone mockups, shadows and glow.
+namespace hemocut_factory;
+
+@derive(Copy, std.Show)
+pub struct Col {
+    pub r: u8 = 0
+    pub g: u8 = 0
+    pub b: u8 = 0
+}
+
+pub fn rgb(r: u8, g: u8, b: u8) -> Col { Col { r, g, b } }
+
+priv fn nibble(c: u8) -> u8 {
+    if c >= '0' && c <= '9' { c - '0' } else if c >= 'a' && c <= 'f' { c - 'a' + 10u8 } else if c >= 'A' && c <= 'F' { c - 'A' + 10u8 } else { 0u8 }
+}
+
+pub fn col(hex: str) -> Col {
+    if hex.len < 7u64 || hex.byte(0) != '#' { return Col { r: 255u8, g: 0u8, b: 255u8 } }
+    Col {
+        r: (nibble(hex.byte(1)) << 4u8) | nibble(hex.byte(2)),
+        g: (nibble(hex.byte(3)) << 4u8) | nibble(hex.byte(4)),
+        b: (nibble(hex.byte(5)) << 4u8) | nibble(hex.byte(6)),
+    }
+}
+
+pub fn clamp01(v: f64) -> f64 {
+    if v < 0.0 { 0.0 } else if v > 1.0 { 1.0 } else { v }
+}
+
+pub fn mix(a: Col, b: Col, t: f64) -> Col {
+    let k = clamp01(t)
+    Col {
+        r: (a.r.to_f64() + (b.r.to_f64() - a.r.to_f64()) * k + 0.5).floor().to_u8(),
+        g: (a.g.to_f64() + (b.g.to_f64() - a.g.to_f64()) * k + 0.5).floor().to_u8(),
+        b: (a.b.to_f64() + (b.b.to_f64() - a.b.to_f64()) * k + 0.5).floor().to_u8(),
+    }
+}
+
+priv fn byte_of(v: f64) -> u8 {
+    if v <= 0.0 { 0u8 } else if v >= 255.0 { 255u8 } else { (v + 0.5).floor().to_u8() }
+}
+
+pub fn blend(mut buf: Vec<u8>, px: u64, c: Col, a: f64) {
+    if a <= 0.0 { return }
+    let k = clamp01(a)
+    let i = px * 4u64
+    buf[i] = byte_of(buf[i].to_f64() + (c.r.to_f64() - buf[i].to_f64()) * k)
+    buf[i + 1u64] = byte_of(buf[i + 1u64].to_f64() + (c.g.to_f64() - buf[i + 1u64].to_f64()) * k)
+    buf[i + 2u64] = byte_of(buf[i + 2u64].to_f64() + (c.b.to_f64() - buf[i + 2u64].to_f64()) * k)
+    buf[i + 3u64] = 255u8
+}
+
+priv fn glow_at(xf: f64, yf: f64, wf: f64, hf: f64, gx: f64, gy: f64, gr: f64) -> f64 {
+    let dx = xf - gx * wf
+    let dy = yf - gy * hf
+    let rr = gr * wf
+    let d2 = dx * dx + dy * dy
+    if d2 >= rr * rr { return 0.0 }
+    let d = d2.sqrt() / rr
+    let f = 1.0 - d
+    f * f
+}
+
+/// Branded night-edit-bay backdrop: ink gradient, optional color glows, faint grid,
+/// vignette, and deterministic film grain. `variant` selects the accent mood:
+/// 0 crimson, 1 cyan/violet, 2 amber/violet, 3 cold teal.
+pub fn fill_backdrop(mut buf: Vec<u8>, w: u64, h: u64, variant: u64) {
+    let top = if variant == 1u64 { rgb(4u8, 6u8, 13u8) } else if variant == 3u64 { rgb(4u8, 10u8, 12u8) } else { rgb(5u8, 5u8, 9u8) }
+    let bottom = if variant == 1u64 { rgb(10u8, 12u8, 28u8) } else if variant == 2u64 { rgb(19u8, 10u8, 26u8) } else if variant == 3u64 { rgb(6u8, 18u8, 22u8) } else { rgb(23u8, 8u8, 17u8) }
+    let c1 = if variant == 1u64 { rgb(87u8, 230u8, 255u8) } else if variant == 2u64 { rgb(255u8, 181u8, 71u8) } else { rgb(255u8, 46u8, 81u8) }
+    let c2 = if variant == 3u64 { rgb(110u8, 231u8, 168u8) } else if variant == 2u64 { rgb(139u8, 108u8, 255u8) } else { rgb(139u8, 108u8, 255u8) }
+    let grid = if variant == 1u64 { rgb(87u8, 230u8, 255u8) } else { rgb(255u8, 46u8, 81u8) }
+    let wf = w.to_f64()
+    let hf = h.to_f64()
+    for y in 0..h {
+        let yf = y.to_f64()
+        let fy = yf / (hf - 1.0)
+        for x in 0..w {
+            let xf = x.to_f64()
+            let base = mix(top, bottom, fy)
+            let g1 = glow_at(xf, yf, wf, hf, 0.5, 0.34, 0.52) * 0.34
+            if g1 > 0.001 { base = mix(base, c1, g1) }
+            let g2 = glow_at(xf, yf, wf, hf, 0.12, 0.86, 0.42) * 0.20
+            if g2 > 0.001 { base = mix(base, c2, g2) }
+            let g3 = glow_at(xf, yf, wf, hf, 0.9, 0.12, 0.36) * 0.14
+            if g3 > 0.001 { base = mix(base, c1, g3) }
+            let nx = (xf / wf - 0.5) * 2.0
+            let ny = (yf / hf - 0.5) * 2.0
+            let vig = 1.0 - 0.42 * clamp01((nx * nx + ny * ny) * 0.55)
+            let r = base.r.to_f64() * vig
+            let g = base.g.to_f64() * vig
+            let b = base.b.to_f64() * vig
+            if (x % 64u64) == 0u64 || (y % 64u64) == 0u64 {
+                r = r + (grid.r.to_f64() - r) * 0.055
+                g = g + (grid.g.to_f64() - g) * 0.055
+                b = b + (grid.b.to_f64() - b) * 0.055
+            } else if (x % 64u64) == 1u64 || (y % 64u64) == 1u64 {
+                r = r + (grid.r.to_f64() - r) * 0.022
+                g = g + (grid.g.to_f64() - g) * 0.022
+                b = b + (grid.b.to_f64() - b) * 0.022
+            }
+            let hash = (x * 374761393u64 + y * 668265263u64) ^ (x * y + 0x9e3779b9u64)
+            let grain = ((hash % 17u64).to_f64() - 8.0) * 0.32
+            r = r + grain
+            g = g + grain
+            b = b + grain
+            let i = (y * w + x) * 4u64
+            buf[i] = byte_of(r)
+            buf[i + 1u64] = byte_of(g)
+            buf[i + 2u64] = byte_of(b)
+            buf[i + 3u64] = 255u8
+        }
+    }
+}
+
+/// Signed distance to a rounded box centred at `(cx, cy)` with half extents `(hx, hy)`.
+pub fn sd_round_box(px: f64, py: f64, cx: f64, cy: f64, hx: f64, hy: f64, r: f64) -> f64 {
+    let qx = (px - cx).abs() - hx + r
+    let qy = (py - cy).abs() - hy + r
+    let ax = if qx > 0.0 { qx } else { 0.0 }
+    let ay = if qy > 0.0 { qy } else { 0.0 }
+    let outside = (ax * ax + ay * ay).sqrt()
+    let inside = if qx > qy { qx } else { qy }
+    let m = if inside > 0.0 { inside } else { 0.0 }
+    outside + m - r
+}
+
+priv fn lo_bound(v: f64) -> u64 {
+    if v <= 0.0 { 0u64 } else { v.floor().to_u64() }
+}
+
+priv fn hi_bound(v: f64, limit: u64) -> u64 {
+    if v <= 0.0 { 0u64 } else {
+        let n = v.ceil().to_u64() + 1u64
+        if n > limit { limit } else { n }
+    }
+}
+
+pub fn fill_round_rect(mut buf: Vec<u8>, w: u64, h: u64, cx: f64, cy: f64, hx: f64, hy: f64, r: f64, c: Col, alpha: f64) {
+    let x0 = lo_bound(cx - hx - 2.0)
+    let x1 = hi_bound(cx + hx + 2.0, w)
+    let y0 = lo_bound(cy - hy - 2.0)
+    let y1 = hi_bound(cy + hy + 2.0, h)
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let sd = sd_round_box(x.to_f64() + 0.5, y.to_f64() + 0.5, cx, cy, hx, hy, r)
+            let cov = clamp01(0.5 - sd)
+            if cov > 0.0 { blend(mut buf, y * w + x, c, alpha * cov) }
+        }
+    }
+}
+
+/// Draws a rounded card at `(cx, cy)` containing `img` (already resized to the desired
+/// inner pixel size), with a colored border/panel, soft drop shadow, and outer glow.
+pub fn paint_card(
+    mut buf: Vec<u8>,
+    w: u64,
+    h: u64,
+    img: view image.Image,
+    cx: f64,
+    cy: f64,
+    radius: f64,
+    border_w: f64,
+    border_col: Col,
+    glow_col: Col,
+    shadow_a: f64,
+    glow_a: f64,
+) {
+    let iw = img.w.to_u64()
+    let ih = img.h.to_u64()
+    let hx = iw.to_f64() * 0.5 + border_w
+    let hy = ih.to_f64() * 0.5 + border_w
+    // Drop shadow shifted down.
+    let sx0 = lo_bound(cx - hx - 90.0)
+    let sx1 = hi_bound(cx + hx + 90.0, w)
+    let sy0 = lo_bound(cy - hy - 90.0)
+    let sy1 = hi_bound(cy + hy + 90.0, h)
+    let black = rgb(0u8, 0u8, 0u8)
+    for y in sy0..sy1 {
+        for x in sx0..sx1 {
+            let sd = sd_round_box(x.to_f64() + 0.5, y.to_f64() + 0.5 - 18.0, cx, cy, hx, hy, radius)
+            if sd < 72.0 {
+                let f = 1.0 - clamp01(sd / 72.0)
+                blend(mut buf, y * w + x, black, shadow_a * f * f)
+            }
+        }
+    }
+    // Colored glow.
+    if glow_a > 0.0 {
+        for y in sy0..sy1 {
+            for x in sx0..sx1 {
+                let sd = sd_round_box(x.to_f64() + 0.5, y.to_f64() + 0.5, cx, cy, hx, hy, radius)
+                if sd < 96.0 {
+                    let f = 1.0 - clamp01(sd / 96.0)
+                    blend(mut buf, y * w + x, glow_col, glow_a * f * f)
+                }
+            }
+        }
+    }
+    // Border / panel.
+    let x0 = lo_bound(cx - hx - 1.0)
+    let x1 = hi_bound(cx + hx + 1.0, w)
+    let y0 = lo_bound(cy - hy - 1.0)
+    let y1 = hi_bound(cy + hy + 1.0, h)
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let sd = sd_round_box(x.to_f64() + 0.5, y.to_f64() + 0.5, cx, cy, hx, hy, radius)
+            let cov = clamp01(0.5 - sd)
+            if cov > 0.0 { blend(mut buf, y * w + x, border_col, cov) }
+        }
+    }
+    // Screenshot inside the rounded card.
+    let inner_hx = iw.to_f64() * 0.5
+    let inner_hy = ih.to_f64() * 0.5
+    let inner_r = radius - border_w
+    let ir = if inner_r < 1.0 { 1.0 } else { inner_r }
+    let left = cx - inner_hx
+    let top = cy - inner_hy
+    let ix0 = lo_bound(left)
+    let ix1 = hi_bound(cx + inner_hx, w)
+    let iy0 = lo_bound(top)
+    let iy1 = hi_bound(cy + inner_hy, h)
+    let src = img.pixels
+    for y in iy0..iy1 {
+        for x in ix0..ix1 {
+            let sd = sd_round_box(x.to_f64() + 0.5, y.to_f64() + 0.5, cx, cy, inner_hx, inner_hy, ir)
+            let cov = clamp01(0.5 - sd)
+            if cov <= 0.0 { continue }
+            let sx = x.to_f64() - left - 0.5
+            let sy = y.to_f64() - top - 0.5
+            if sx < 0.0 || sy < 0.0 { continue }
+            let ux = sx.floor().to_u64()
+            let uy = sy.floor().to_u64()
+            if ux >= iw || uy >= ih { continue }
+            let si = (uy * iw + ux) * 4u64
+            let c = Col { r: src[si], g: src[si + 1u64], b: src[si + 2u64] }
+            let sa = src[si + 3u64].to_f64() / 255.0
+            blend(mut buf, y * w + x, c, cov * sa)
+        }
+    }
+}
+
+/// Draws a phone mockup: dark rounded bezel, accent glow/shadow, screenshot screen.
+pub fn paint_phone(
+    mut buf: Vec<u8>,
+    w: u64,
+    h: u64,
+    img: view image.Image,
+    cx: f64,
+    cy: f64,
+    glow_col: Col,
+    shadow_a: f64,
+    glow_a: f64,
+) {
+    paint_card(mut buf, w, h, img, cx, cy, 54.0, 11.0, rgb(14u8, 14u8, 23u8), glow_col, shadow_a, glow_a)
+    // Tiny camera island near the top of the screen.
+    let ih = img.h.to_f64()
+    let top = cy - ih * 0.5
+    fill_round_rect(mut buf, w, h, cx, top + 24.0, 34.0, 11.0, 11.0, rgb(4u8, 4u8, 8u8), 0.92)
+}

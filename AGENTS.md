@@ -1,9 +1,10 @@
 # AGENTS.md — Hemocut
 
-Mobile-first AI video + 3D editor. Three parts with strict ownership:
+Mobile-first AI video + 3D editor. Three core parts with strict ownership, plus an offline promo factory:
 - `engine/` (Blood package `hemocut`): validates projects, applies ops, renders frames. Source of truth for edit semantics and exports.
 - `studio/server.mjs` + `studio/lib/`: zero-dependency Node server: HTTP/SSE, data/, ffmpeg I/O, OpenCode Go proxy, key custody.
 - `studio/public/`: vanilla ES-module PWA (Canvas preview mirrors `engine/render.blood`; Director chat; timeline; inspector).
+- `factory/` (Blood package `hemocut_factory`): promo video factory — composites screenshots (`pkg/image`), writes 8 shot projects in the engine schema, synthesizes an original soundtrack in Blood; `factory/build.sh` pipes engine `render-seq` frames to ffmpeg, which only encodes/muxes.
 
 ## Commands
 
@@ -15,6 +16,8 @@ cd engine && blood test && blood check && blood lint && blood build hemocut.main
 cd studio && npm test            # node --test test/*.test.mjs
 npm start                        # http://127.0.0.1:8787 ; env: BLOODCUT_PORT/HOST/DATA_DIR/ENGINE, OPENCODE_API_KEY
 node --check <file>              # syntax check JS
+# Promo video factory (Blood + ffmpeg; rebuilds bins only when missing or --rebuild)
+bash factory/build.sh            # -> factory/out/hemocut-promo.mp4 + poster
 # Fonts (only after changing shared/font8x8_basic.h)
 node scripts/gen-font.mjs
 ```
@@ -40,6 +43,7 @@ node scripts/gen-font.mjs
 - `studio/server.mjs` routes, SSE, jobs, uploads, static. `lib/config.mjs` paths/config store; `lib/engine.mjs` CLI bridge; `lib/opencode-go.mjs` Go client (models/chat/usage + FALLBACK snapshot in `fallback-models.mjs`); `lib/director.mjs` prompt/extractPlan; `lib/media.mjs` ffmpeg ingest/export/ppmToPng; `lib/projects.mjs` store.
 - `studio/public/index.html`, `styles.css`, `js/{app,api,render,font8}.js`, `sw.js`, `manifest.webmanifest`, `fonts/`, `icons/`.
 - `studio/test/*.test.mjs`: director, opencode-go (local stub), engine bridge, server E2E (stub Go + ffmpeg, master/proxy media export, real 4K60 export).
+- `factory/`: `main.blood` CLI, `model.blood` engine schema, `kit.blood` key helpers, `canvas.blood`/`media.blood` screenshot compositing, `promo.blood` 8 shots, `audio.blood` soundtrack synth, `build.sh`, `PROMPT.md`, `footage/` drop folder.
 - `docs/`: architecture, engine, ai-director, phone, roadmap, assets. `shared/font8x8_basic.h`; `scripts/gen-font.mjs`.
 
 ## Gotchas

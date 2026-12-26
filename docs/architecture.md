@@ -7,6 +7,7 @@ Hemocut is three cooperating pieces with deliberately narrow responsibilities:
 | **Engine** (`engine/` → `bin/hemocut-engine`) | Blood 0.0.23 | Project validation, edit semantics, compositing, final frames | Networking, API keys, media download, UI |
 | **Studio server** (`studio/server.mjs`) | Node ≥ 20 ESM, zero deps | HTTP/SSE, storage, ffmpeg I/O, key custody, OpenCode Go proxy, jobs | Frame composition, edit semantics |
 | **App** (`studio/public/`) | Vanilla ES modules, Canvas, CSS | Instant preview, editing UI, Director chat, approvals, PWA shell | Final exports, secret storage |
+| **Promo factory** (`factory/` → `bin/hemocut-factory`) | Blood 0.0.23 + `pkg/image` | Screenshot compositing, shot projects, 3D promo choreography, synthesized soundtrack | Frame rendering (engine), H.264/AAC encoding (ffmpeg) |
 
 ## Runtime data
 
@@ -51,6 +52,26 @@ The server spawns the binary and exchanges JSON on stdin/stdout. All errors go t
 Media frames are read from `<MEDIA_ROOT>/<clip.src>/<idx:05d>.rgba` as raw RGBA (`src_w × src_h × 4` bytes). The server passes `data/media/<p_id>` as `MEDIA_ROOT`.
 
 `render-seq` streams PPM frames back-to-back. The server pipes that stream directly into ffmpeg (`-f image2pipe -vcodec ppm … libx264`) and computes progress from bytes received (`header + W*H*3` per frame).
+
+## Promo video factory (`factory/`)
+
+A fourth, offline pipeline builds the launch trailer without the studio server:
+
+```
+factory/ (Blood)                    engine (Blood)           ffmpeg
+screenshots -> cards/phones  ──┐
+8 shot projects + plan.tsv     ├── render-seq per shot  ──▶  H.264 shots ─┐
+soundtrack.wav (pure Blood)    ┘   1,200 PPM frames             loudnorm  ├──▶ hemocut-promo.mp4
+                                                                concat    ─┘
+```
+
+- `bin/hemocut-factory build` writes `factory/build/media/` (raw RGBA footage),
+  `factory/build/shots/*.json`, `factory/build/plan.tsv`, and
+  `factory/build/soundtrack.wav`.
+- `factory/build.sh` renders each shot with `hemocut-engine render-seq` in
+  parallel and pipes PPM frames to ffmpeg for codec I/O only.
+- `factory/PROMPT.md` is the creative brief and reusable prompt; see
+  `factory/README.md` for the drop-folder and tuning guide.
 
 ## Server API
 

@@ -1,0 +1,180 @@
+/// Small construction kit for Hemocut factory project documents.
+namespace hemocut_factory;
+
+pub const TAU: f64 = 6.283185307179586;
+
+pub fn kc(t_ms: u64, x: f64, y: f64, scale: f64, rotation: f64, opacity: f64) -> ClipKey {
+    ClipKey { t_ms, x, y, scale, rotation, opacity }
+}
+
+pub fn ko(t_ms: u64, x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64, sx: f64, sy: f64, sz: f64) -> ObjectKey {
+    ObjectKey { t_ms, x, y, z, rx, ry, rz, sx, sy, sz }
+}
+
+pub fn text_clip(
+    id: str,
+    name: str,
+    start_ms: u64,
+    dur_ms: u64,
+    text: str,
+    color: str,
+    x: f64,
+    y: f64,
+    scale: f64,
+    move keyframes: Vec<ClipKey>,
+) -> Clip {
+    Clip {
+        id: id.clone(), kind: "text", name: name.clone(), start_ms, dur_ms, text: text.clone(), color: color.clone(), x, y, scale, keyframes,
+    }
+}
+
+pub fn image_clip(
+    id: str,
+    name: str,
+    start_ms: u64,
+    dur_ms: u64,
+    src: str,
+    move keyframes: Vec<ClipKey>,
+) -> Clip {
+    Clip {
+        id: id.clone(), kind: "image", name: name.clone(), start_ms, dur_ms, src: src.clone(), src_kind: "image",
+        src_w: 1920, src_h: 1080, src_fps: 1, src_frames: 1, keyframes,
+    }
+}
+
+pub fn color_clip(
+    id: str,
+    name: str,
+    start_ms: u64,
+    dur_ms: u64,
+    color: str,
+    color2: str,
+    move keyframes: Vec<ClipKey>,
+) -> Clip {
+    Clip {
+        id: id.clone(), kind: "color", name: name.clone(), start_ms, dur_ms, color: color.clone(), color2: color2.clone(), keyframes,
+    }
+}
+
+pub fn box(
+    id: str,
+    name: str,
+    color: str,
+    opacity: f64,
+    x: f64,
+    y: f64,
+    z: f64,
+    rx: f64,
+    ry: f64,
+    rz: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+    dur_ms: u64,
+    move keyframes: Vec<ObjectKey>,
+) -> SceneObject {
+    SceneObject {
+        id: id.clone(), kind: "box", name: name.clone(), color: color.clone(), opacity, x, y, z, rx, ry, rz, sx, sy, sz, dur_ms, keyframes,
+    }
+}
+
+pub fn plane(
+    id: str,
+    name: str,
+    color: str,
+    opacity: f64,
+    y: f64,
+    z: f64,
+    sx: f64,
+    sy: f64,
+) -> SceneObject {
+    SceneObject {
+        id: id.clone(), kind: "plane", name: name.clone(), color: color.clone(), opacity,
+        x: 0.0, y, z, rx: -90.0, ry: 0.0, rz: 0.0, sx, sy, sz: 1.0,
+    }
+}
+
+pub fn overlay_track(id: str, name: str, move clips: Vec<Clip>) -> Track {
+    Track { id: id.clone(), name: name.clone(), kind: "overlay", clips }
+}
+
+pub fn video_track(id: str, name: str, move clips: Vec<Clip>) -> Track {
+    Track { id: id.clone(), name: name.clone(), kind: "video", clips }
+}
+
+/// Builds a `steps + 1` keyframe turntable path for a cube in an orbiting group.
+/// `scale_at` is folded into each key automatically via the optional pop curve.
+pub fn orbit_keys(
+    dur_ms: u64,
+    steps: u64,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    radius: f64,
+    phase: f64,
+    bob: f64,
+    spin_turns: f64,
+    rx0: f64,
+    rz0: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+) -> Vec<ObjectKey> {
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let a = phase + TAU * u
+        let x = cx + radius * a.cos()
+        let z = cz + radius * a.sin()
+        let y = cy + bob * (a * 2.0 + phase).sin()
+        keys.push(ko(
+            t, x, y, z,
+            rx0 + 30.0 * u, TAU * 57.29577951308232 * spin_turns * u + phase * 57.29577951308232, rz0 + 12.0 * (a * 2.0).sin(),
+            sx, sy, sz,
+        ))
+    }
+    keys
+}
+
+/// Turntable keys for one piece of the 3D "H" mark. The piece's local `(lx, lz)`
+/// revolves around the Y axis while the piece itself yaws by the same angle.
+/// `s` scales all axes; `pop` optionally animates the scale 0.05 -> 1.35 -> 1.0.
+pub fn turntable_piece_keys(
+    local_x: f64,
+    local_y: f64,
+    local_z: f64,
+    base_y: f64,
+    yaw0: f64,
+    yaw1: f64,
+    tilt: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+    dur_ms: u64,
+    steps: u64,
+    pop: bool,
+    spin_turns: f64,
+) -> Vec<ObjectKey> {
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let yaw = yaw0 + (yaw1 - yaw0) * u + TAU * 57.29577951308232 * spin_turns * u
+        let a = yaw * 0.017453292519943295
+        let x = local_x * a.cos() + local_z * a.sin()
+        let z = -local_x * a.sin() + local_z * a.cos()
+        let s = if pop {
+            if u < 0.14 { 0.06 + 1.28 * (u / 0.14) } else if u < 0.30 { 1.34 - 0.34 * ((u - 0.14) / 0.16) } else { 1.0 }
+        } else {
+            1.0
+        }
+        let bob = 0.06 * (a * 2.0).sin()
+        keys.push(ko(
+            t, x, base_y + local_y * s + bob, z,
+            tilt, yaw, 0.0,
+            sx * s, sy * s, sz * s,
+        ))
+    }
+    keys
+}

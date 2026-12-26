@@ -1,0 +1,6 @@
+namespace hemocut_factory;
+
+@derive(std.Show)
+pub enum Error {
+    Msg { detail: str }
+}

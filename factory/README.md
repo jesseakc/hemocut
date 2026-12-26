@@ -1,0 +1,127 @@
+# Hemocut Video Factory
+
+A Blood-native promo video factory for Hemocut. It turns dropped-in screenshots
+into a complete 40-second launch trailer:
+
+- **Blood factory** (`bin/hemocut-factory`, package `factory/`):
+  - composites screenshots into rounded desktop cards and phone mockups on
+    branded backdrops (`canvas.blood`, `media.blood`, using `pkg/image`),
+  - writes **8 shot projects** in the Hemocut engine schema with 3D
+    choreography, keyframes and pixel titles (`promo.blood`, `kit.blood`),
+  - synthesizes an original **40 s, 120 BPM synthwave soundtrack** as a 48 kHz
+    stereo WAV (`audio.blood`),
+  - writes `build/plan.tsv`, `build/media/`, `build/shots/`, and
+    `build/soundtrack.wav`.
+- **Hemocut engine** (`bin/hemocut-engine`): renders every frame with
+  `render-seq` (PPM stream on stdout). No frame is drawn by ffmpeg or a browser.
+- **ffmpeg**: codec I/O only — encodes the PPM streams to H.264, concatenates
+  the bar-aligned shots, loud-normalizes and muxes the Blood soundtrack to AAC.
+
+Output: `factory/out/hemocut-promo.mp4` (1920×1080, 30 fps, 40 s) and
+`factory/out/hemocut-promo-poster.png`.
+
+## Requirements
+
+- Blood `0.0.23` (`blood` on `PATH` or `~/.blood/bin/blood`) and Clang 16+
+  (only needed to rebuild the binaries; prebuilt `bin/` binaries work otherwise)
+- `ffmpeg` (and `ffprobe`) on `PATH`
+- Linux/macOS shell (tested on Linux x86-64). Node is not required.
+
+The factory package depends only on Blood's first-party `image` package
+(pinned in `factory/package.lock`, fetched with `blood pkg fetch`).
+
+## Build
+
+```sh
+bash factory/build.sh            # uses existing bin/ binaries if present
+bash factory/build.sh --rebuild  # rebuilds bin/hemocut-engine and bin/hemocut-factory
+```
+
+The first run takes ~30 s on a 12-core desktop: compositing + soundtrack
+synthesis ~1 s, engine rendering ~20 s across 8 parallel shots, encode/mux
+~10 s.
+
+Individual pieces:
+
+```sh
+# just regenerate footage, shot JSON, soundtrack and creative brief
+./bin/hemocut-factory build --out factory/build --assets docs/assets --footage factory/footage
+
+# validate one shot with the engine
+./bin/hemocut-engine info < factory/build/shots/01_hook.json
+
+# render a single frame to PPM
+./bin/hemocut-engine render 1920 1080 2500 factory/build/media \
+  < factory/build/shots/03_director.json > /tmp/frame.ppm
+```
+
+## Drop footage
+
+Screenshots come from two folders (first match wins):
+
+1. **`factory/footage/`** — the drop folder. Put an image here with the same
+   filename as a shipped screenshot to override it without touching
+   `docs/assets/`.
+2. `docs/assets/` — the repository's real Hemocut screenshots.
+
+The trailer uses:
+
+| Media id | Composition | Sources |
+| --- | --- | --- |
+| `director_pair` | Two desktop cards, plan + applied | `desktop-chat-plan.webp`, `desktop-chat-applied.webp` |
+| `scene_duo` | Desktop card + phone mockup | `desktop-scene.webp`, `mobile-scene.webp` |
+| `mobile_trio` | Three glowing phone mockups | `mobile-stage.webp`, `mobile-timeline.webp`, `mobile-chat-plan.webp` |
+| `media_pair` | Desktop card + phone mockup | `desktop-media.webp`, `mobile-projects.webp` |
+| `stage_card` | Single hero desktop card | `desktop-stage.webp` |
+| `export_pair` | Desktop + phone 4K export panels | `desktop-export-4k.webp`, `mobile-export-4k.webp` |
+| `backdrop_crimson` | Procedural Blood backdrop | none |
+
+Images can be WebP/PNG/JPEG; `pkg/image` decodes and Lanczos-resizes them, then
+the Blood canvas code draws cards, rounded corners, shadows, glow, grid
+backdrop, vignette and film grain.
+
+## Tuning the video
+
+- **Copy, timing, 3D choreography:** `factory/promo.blood` (one function per
+  shot). Times are milliseconds; shot lengths must stay multiples of 1000 ms
+  to land on 120 BPM bar lines (2 s bars). Keep total at 40,000 ms unless you
+  also change the soundtrack length passed to `write_soundtrack`.
+- **Card sizes, colors, footage pairings:** `factory/media.blood` and
+  `factory/canvas.blood`.
+- **Colors, copy, camera and keyframe paths:** edit the shot functions in
+  `factory/promo.blood`. Reusable key builders (`orbit_keys`,
+  `turntable_piece_keys`, `fade_keys`, `slam_keys`) live in `factory/kit.blood`
+  and `factory/promo.blood`.
+- **Soundtrack:** `factory/audio.blood` — chord table, bass/arp patterns,
+  drum envelopes, risers, impacts, mix levels. Change `total_ms` if you change
+  the trailer length.
+- **Creative direction / reusable prompts:** `factory/PROMPT.md`.
+
+## Layout
+
+```
+factory/
+  package.blood, package.lock   Blood package "hemocut_factory" + image dep
+  main.blood                    CLI: build [--out DIR] [--assets DIR] [--footage DIR]
+  model.blood                   JSON schema matching engine/model.blood
+  kit.blood                     keyframe / track / object construction helpers
+  canvas.blood                  backdrop, rounded cards, phones, shadows, glow
+  media.blood                   image decode/resize + screenshot compositions
+  promo.blood                   8 shot projects + plan.tsv writer
+  audio.blood                   120 BPM A minor WAV synthesizer (pure Blood)
+  build.sh                      factory -> engine render-seq -> ffmpeg pipeline
+  PROMPT.md                     full creative brief + shot list + remix prompts
+  footage/                      drop folder for overrides
+  build/                        generated (ignored): media, shots, soundtrack
+  out/                          generated (ignored): hemocut-promo.mp4 + poster
+```
+
+## Notes
+
+- The engine camera is static per project, so each shot is its own project
+  with its own camera; cuts between shots are hard cuts on bar lines.
+- The engine supports boxes and double-sided planes, flat lighting, an 8×8
+  bitmap font, image/video clips with pan/zoom/rotate/opacity keyframes, and
+  smoothstep keyframes. The factory works inside those constraints on purpose.
+- `ffmpeg` applies `loudnorm` only to the already-mixed Blood WAV; all sound
+  creation is in Blood.

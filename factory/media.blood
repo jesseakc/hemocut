@@ -1,0 +1,198 @@
+/// Footage drop: decodes WebP/PNG screenshots with `pkg/image`, resizes them, and
+/// composites branded 1920x1080 raw-RGBA media frames for the Hemocut engine.
+namespace hemocut_factory;
+
+pub const MEDIA_W: u64 = 1920;
+pub const MEDIA_H: u64 = 1080;
+
+priv fn read_asset(assets_dir: str, footage_dir: str, name: str) -> Vec<u8> needs { std.sys.Fs } fails { Error } {
+    let footage_path = "$footage_dir/$name"
+    let footage_ok = try { std.sys.Fs.exists(footage_path)? } catch { std.sys.IoError { .. } => false }
+    let path = if footage_ok { footage_path } else { "$assets_dir/$name" }
+    try { std.sys.Fs.read(path)? } catch {
+        std.sys.IoError { .. } => fail Error.Msg { detail: "missing screenshot: $name (looked in $footage_dir and $assets_dir)" }
+    }
+}
+
+priv fn load_resized(assets_dir: str, footage_dir: str, name: str, out_w: u32, out_h: u32) -> image.Image needs { std.sys.Fs } fails { Error } {
+    let bytes = read_asset(assets_dir, footage_dir, name)?
+    let img = try { image.decode(bytes.view_of(), image.Caps.default())? } catch {
+        _ => fail Error.Msg { detail: "could not decode $name as an image" }
+    }
+    try { image.resize(img, out_w, out_h)? } catch {
+        _ => fail Error.Msg { detail: "could not resize $name to ${out_w}x${out_h}" }
+    }
+}
+
+fn write_rgba(media_dir: str, id: str, pixels: Vec<u8>) needs { std.sys.Fs } fails { Error } {
+    let dir = "$media_dir/$id"
+    try { std.sys.Fs.make_dir_all(dir)? } catch {
+        _ => fail Error.Msg { detail: "could not create media directory $dir" }
+    }
+    try { std.sys.Fs.write("$dir/00000.rgba", pixels)? } catch {
+        std.sys.IoError { .. } => fail Error.Msg { detail: "could not write $dir/00000.rgba" }
+    }
+}
+
+
+/// Pure branded backdrop (no screenshot) for the 3D-only shots, so the engine's
+/// 3D scene floats over layered glows, grid, vignette and grain instead of a flat gradient.
+pub fn make_backdrop(media_dir: str, id: str, variant: u64) needs { std.sys.Fs } fails { Error } {
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Desktop screenshot as a clean rounded card on a branded backdrop.
+/// `name` is a file in `footage_dir` (drop folder) or `assets_dir` (docs/assets).
+pub fn make_desktop(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+    variant: u64,
+    card_w: u32,
+    card_h: u32,
+    cx: f64,
+    cy: f64,
+    accent_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, card_w, card_h)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, img, cx, cy,
+        24.0, 3.0, rgb(30u8, 27u8, 44u8), col(accent_hex), 0.62, 0.42,
+    )
+    write_rgba(media_dir, id, buf)?
+}
+
+/// A trio of phone mockups (mobile-stage, mobile-timeline, mobile-chat-plan).
+pub fn make_mobile_trio(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+    left_hex: str,
+    center_hex: str,
+    right_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let pw: u32 = 333u32
+    let ph: u32 = 720u32
+    let left = load_resized(assets_dir, footage_dir, "mobile-stage.webp", pw, ph)?
+    let center = load_resized(assets_dir, footage_dir, "mobile-timeline.webp", pw, ph)?
+    let right = load_resized(assets_dir, footage_dir, "mobile-chat-plan.webp", pw, ph)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, left, 420.0, 560.0, col(left_hex), 0.62, 0.38)
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, right, 1500.0, 560.0, col(right_hex), 0.62, 0.38)
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, center, 960.0, 538.0, col(center_hex), 0.74, 0.52)
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Desktop 3D Scene screenshot (left) paired with the mobile 3D Scene phone (right).
+pub fn make_scene_duo(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+    desktop_hex: str,
+    phone_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let desktop = load_resized(assets_dir, footage_dir, "desktop-scene.webp", 1040u32, 650u32)?
+    let phone = load_resized(assets_dir, footage_dir, "mobile-scene.webp", 342u32, 740u32)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, desktop, 606.0, 570.0,
+        24.0, 3.0, rgb(30u8, 27u8, 44u8), col(desktop_hex), 0.64, 0.44,
+    )
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, phone, 1508.0, 544.0, col(phone_hex), 0.7, 0.48)
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Director plan screenshot (left) paired with the applied plan screenshot (right).
+pub fn make_director_pair(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+    plan_hex: str,
+    applied_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let plan = load_resized(assets_dir, footage_dir, "desktop-chat-plan.webp", 928u32, 580u32)?
+    let applied = load_resized(assets_dir, footage_dir, "desktop-chat-applied.webp", 928u32, 580u32)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, plan, 552.0, 580.0,
+        22.0, 3.0, rgb(30u8, 27u8, 44u8), col(plan_hex), 0.56, 0.36,
+    )
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, applied, 1368.0, 520.0,
+        22.0, 3.0, rgb(30u8, 27u8, 44u8), col(applied_hex), 0.62, 0.44,
+    )
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Desktop Media library screenshot (left) with a mobile Projects phone (right).
+pub fn make_media_pair(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+    desktop_hex: str,
+    phone_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let desktop = load_resized(assets_dir, footage_dir, "desktop-media.webp", 1040u32, 650u32)?
+    let phone = load_resized(assets_dir, footage_dir, "mobile-projects.webp", 342u32, 740u32)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, desktop, 606.0, 570.0,
+        24.0, 3.0, rgb(30u8, 27u8, 44u8), col(desktop_hex), 0.64, 0.44,
+    )
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, phone, 1508.0, 544.0, col(phone_hex), 0.7, 0.48)
+    write_rgba(media_dir, id, buf)?
+}
+
+
+/// Desktop + mobile export panels showcasing the 4K UHD 60 fps export flow.
+pub fn make_export_pair(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+    desktop_hex: str,
+    phone_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let desktop = load_resized(assets_dir, footage_dir, "desktop-export-4k.webp", 1040u32, 650u32)?
+    let phone = load_resized(assets_dir, footage_dir, "mobile-export-4k.webp", 342u32, 740u32)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, desktop, 606.0, 570.0,
+        24.0, 3.0, rgb(30u8, 27u8, 44u8), col(desktop_hex), 0.64, 0.44,
+    )
+    paint_phone(mut buf, MEDIA_W, MEDIA_H, phone, 1508.0, 544.0, col(phone_hex), 0.7, 0.48)
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Desktop inspector/settings screenshot card for rapid feature cuts.
+pub fn make_desktop_card(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+    variant: u64,
+    accent_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    make_desktop(assets_dir, footage_dir, media_dir, id, name, variant, 1312u32, 820u32, 960.0, 566.0, accent_hex)?
+}

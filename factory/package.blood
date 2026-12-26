@@ -1,0 +1,11 @@
+/// Hemocut Video Factory: builds shot projects, composited screenshot footage,
+/// and an original Blood-synthesized soundtrack for the Hemocut promo trailer.
+Package {
+    name: "hemocut_factory"
+    version: "0.1.0"
+    entry: "hemocut_factory.main"
+    caps: [.Fs, .Env, .Stdio]
+    deps: [
+        Dep { name: "image", source: .Blood }
+    ]
+}

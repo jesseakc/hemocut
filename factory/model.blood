@@ -1,0 +1,112 @@
+/// JSON model matching the Hemocut engine project schema (`engine/model.blood`).
+/// The factory writes these projects and the Blood engine validates and renders every frame.
+namespace hemocut_factory;
+
+@derive(Copy, std.Json, std.Show)
+pub struct ClipKey {
+    pub t_ms: u64 = 0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub scale: f64 = 1.0
+    pub rotation: f64 = 0.0
+    pub opacity: f64 = 1.0
+}
+
+@derive(std.Json, std.Show)
+pub struct Clip {
+    pub id: str = ""
+    pub kind: str = "color"
+    pub name: str = ""
+    pub start_ms: u64 = 0
+    pub dur_ms: u64 = 3000
+    pub trim_in_ms: u64 = 0
+    pub src: str = ""
+    pub src_kind: str = ""
+    pub src_w: u64 = 0
+    pub src_h: u64 = 0
+    pub src_fps: u64 = 0
+    pub src_frames: u64 = 0
+    pub text: str = ""
+    pub color: str = "#ffffff"
+    pub color2: str = "#000000"
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub scale: f64 = 1.0
+    pub rotation: f64 = 0.0
+    pub opacity: f64 = 1.0
+    pub keyframes: Vec<ClipKey> = []
+}
+
+@derive(std.Json, std.Show)
+pub struct Track {
+    pub id: str = ""
+    pub name: str = ""
+    pub kind: str = "video"
+    pub clips: Vec<Clip> = []
+}
+
+@derive(Copy, std.Json, std.Show)
+pub struct ObjectKey {
+    pub t_ms: u64 = 0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    pub rz: f64 = 0.0
+    pub sx: f64 = 1.0
+    pub sy: f64 = 1.0
+    pub sz: f64 = 1.0
+}
+
+@derive(std.Json, std.Show)
+pub struct SceneObject {
+    pub id: str = ""
+    pub kind: str = "box"
+    pub name: str = ""
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    pub rz: f64 = 0.0
+    pub sx: f64 = 1.0
+    pub sy: f64 = 1.0
+    pub sz: f64 = 1.0
+    pub color: str = "#e85d75"
+    pub opacity: f64 = 1.0
+    pub start_ms: u64 = 0
+    pub dur_ms: u64 = 3_600_000
+    pub keyframes: Vec<ObjectKey> = []
+}
+
+@derive(Copy, std.Json, std.Show)
+pub struct Camera {
+    pub x: f64 = 0.6
+    pub y: f64 = 1.8
+    pub z: f64 = 6.4
+    pub rx: f64 = -10.0
+    pub ry: f64 = 8.0
+    pub fov: f64 = 50.0
+}
+
+@derive(std.Json, std.Show)
+pub struct Scene {
+    pub camera: Camera = Camera {}
+    pub objects: Vec<SceneObject> = []
+}
+
+@derive(std.Json, std.Show)
+pub struct Project {
+    pub version: u64 = 1
+    pub name: str = "Untitled"
+    pub fps: u64 = 30
+    pub width: u64 = 1920
+    pub height: u64 = 1080
+    pub duration_ms: u64 = 12_000
+    pub background: str = "#07070b"
+    pub background2: str = "#140a18"
+    pub next_id: u64 = 1000
+    pub tracks: Vec<Track> = []
+    pub scene: Scene = Scene {}
+}
