@@ -18,17 +18,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld
-      - name: Install Blood
+      - name: Install Blood 0.0.23 (verified release archive)
         run: |
-          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh -o /tmp/install-blood.sh
-          sh /tmp/install-blood.sh
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - name: Pin compiler 0.0.23
-        working-directory: engine
-        run: |
-          blood toolchain install 0.0.23
-          blood toolchain use 0.0.23
-          blood --version
+          set -eu
+          ver=0.0.23
+          host=linux-x86_64
+          base="https://github.com/anomalyco/blood/releases/download/v$ver"
+          dir="$HOME/.local/blood"
+          mkdir -p "$HOME/.local" "$dir"
+          curl -fsSL "$base/blood-$ver-$host.tar.gz" -o /tmp/blood.tar.gz
+          curl -fsSL "$base/SHA256SUMS.txt" -o /tmp/SHA256SUMS.txt
+          (cd /tmp && grep "  blood-$ver-$host.tar.gz\$" SHA256SUMS.txt > blood.sha256 && sha256sum -c blood.sha256)
+          tar -xzf /tmp/blood.tar.gz -C "$dir"
+          test -x "$dir/blood" && test -s "$dir/std-store/sysroot.k2"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/blood" --version
       - name: Test
         working-directory: engine
         run: blood test
