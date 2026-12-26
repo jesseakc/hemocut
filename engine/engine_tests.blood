@@ -1,0 +1,388 @@
+namespace hemocut
+
+fn tiny() -> Project {
+    Project {
+        name: "Tiny"
+        fps: 30
+        width: 160
+        height: 90
+        duration_ms: 3000
+        background: "#102030"
+        background2: "#405060"
+        next_id: 1
+        tracks: []
+        scene: Scene { camera: Camera { x: 0.0, y: 0.0, z: 4.0, rx: 0.0, ry: 0.0, fov: 50.0 }, objects: [] }
+    }
+}
+
+fn rgb_at(buf: Vec<u8>, w: u64, x: u64, y: u64) -> Rgb {
+    let at = (y * w + x) * 4u64
+    Rgb { r: buf[at], g: buf[at + 1u64], b: buf[at + 2u64] }
+}
+
+fn close(a: f64, b: f64) -> bool {
+    let d = a - b
+    (if d < 0.0 { -d } else { d }) < 1.0e-9
+}
+
+fn add_text_track(move p: Project) -> Project fails { Error } {
+    let ops: Vec<Op> = [
+        Op { op: "add_track", kind: "overlay", name: "Titles" },
+        Op { op: "add_clip", track: "t1", kind: "text", text: "O", color: .Some("#ffffff"), at_ms: 0, dur_ms: .Some(3000), scale: .Some(12.0), x: .Some(0.0), y: .Some(0.0)},
+    ]
+    apply_ops(move p, ops)?
+}
+
+test "template is valid and summarizes" {
+    let p = demo()
+    validate(p)?
+    let s = info(p)
+    assert s.tracks == 3
+    assert s.clips == 5
+    assert s.objects == 4
+    assert s.total_frames == 360
+    assert s.content_end_ms == 12000
+}
+
+test "project JSON round-trips through the engine types" {
+    let p = demo()
+    let text = std.json.encode(p)
+    let back = std.json.decode<Project>(text)?
+    validate(back)?
+    assert std.json.encode(back) == text
+}
+
+test "apply ops edit the timeline in order" {
+    let p = tiny()
+    let ops: Vec<Op> = [
+        Op { op: "add_track", kind: "video", name: "Main" },
+        Op { op: "add_clip", track: "t1", kind: "color", color: .Some("#ff0000"), color2: .Some("#0000ff"), at_ms: 500, dur_ms: .Some(1000)},
+        Op { op: "key_clip", clip: "c2", at_ms: 1000, x: .Some(100.0)},
+        Op { op: "split_clip", clip: "c2", at_ms: 1000 },
+    ]
+    let out = apply_ops(move p, ops)?
+    validate(out)?
+    assert out.tracks.len() == 1
+    assert out.tracks[0].clips.len() == 2
+    assert out.tracks[0].clips[0].id == "c2"
+    assert out.tracks[0].clips[0].dur_ms == 500
+    assert out.tracks[0].clips[0].keyframes.len() == 1
+    assert out.tracks[0].clips[0].keyframes[0].x == 100.0
+    assert out.tracks[0].clips[1].id == "c3"
+    assert out.tracks[0].clips[1].start_ms == 1000
+    assert out.tracks[0].clips[1].dur_ms == 500
+    assert out.tracks[0].clips[1].keyframes.len() == 1
+    assert out.tracks[0].clips[1].keyframes[0].t_ms == 0
+    assert out.tracks[0].clips[1].keyframes[0].x == 100.0
+    assert out.next_id == 4
+}
+
+test "move and resize grow the project duration, failed ops are rejected cleanly" {
+    let p = tiny()
+    let base: Vec<Op> = [
+        Op { op: "add_track" },
+        Op { op: "add_clip", track: "t1", kind: "color", at_ms: 0, dur_ms: .Some(1000)},
+    ]
+    let p1 = apply_ops(move p, base)?
+    let moved = apply_ops(move p1.clone(), [Op { op: "move_clip", clip: "c2", at_ms: 2500 }])?
+    assert moved.duration_ms == 3500
+    assert moved.tracks[0].clips[0].start_ms == 2500
+    let resized = apply_ops(move moved, [Op { op: "resize_clip", clip: "c2", dur_ms: .Some(2000)}])?
+    assert resized.duration_ms == 4500
+    assert resized.tracks[0].clips[0].dur_ms == 2000
+
+    let before = std.json.encode(p1)
+    let msg = try {
+        let _ = apply_ops(move p1.clone(), [Op { op: "remove_clip", clip: "nope" }])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert msg.contains("clip not found")
+    assert std.json.encode(p1) == before
+}
+
+test "unknown ops and bad fields fail validation" {
+    let p = tiny()
+    let msg = try {
+        let _ = apply_ops(move p.clone(), [Op { op: "launch_rocket" }])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert msg.contains("unknown op")
+    let bad = try {
+        let _ = apply_ops(move p.clone(), [Op { op: "set_project", background: .Some("#zzzzzz")}])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert bad.contains("background")
+    let bad2 = try {
+        let q = apply_ops(move p.clone(), [Op { op: "add_track" }, Op { op: "add_clip", track: "t1", kind: "text" }])?
+        "no error: ${q.tracks[0].clips.len()}"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert bad2.contains("cannot live on")
+}
+
+test "keyframes interpolate with smoothstep" {
+    let clip = Clip {
+        x: 5.0
+        keyframes: [
+            ClipKey { t_ms: 0, x: 0.0, opacity: 1.0 },
+            ClipKey { t_ms: 1000, x: 100.0, opacity: 0.0 },
+        ]
+    }
+    assert clip_pose_at(clip, 0).x == 0.0
+    assert clip_pose_at(clip, 500).x == 50.0
+    assert clip_pose_at(clip, 500).opacity == 0.5
+    assert close(clip_pose_at(clip, 250).x, 100.0 * 0.15625)
+    assert clip_pose_at(clip, 1000).x == 100.0
+    assert clip_pose_at(clip, 5000).x == 100.0
+    let no_keys = Clip { x: 5.0, scale: 2.0 }
+    assert clip_pose_at(no_keys, 123).x == 5.0
+    assert clip_pose_at(no_keys, 123).scale == 2.0
+
+    let obj = SceneObject {
+        rx: 3.0
+        keyframes: [
+            ObjectKey { t_ms: 0, ry: 0.0, sx: 1.0, sy: 1.0, sz: 1.0 },
+            ObjectKey { t_ms: 2000, ry: 180.0, sx: 2.0, sy: 1.0, sz: 1.0 },
+        ]
+    }
+    assert object_pose_at(obj, 1000).ry == 90.0
+    assert object_pose_at(obj, 500).sx == 1.15625
+    assert object_pose_at(obj, 500).rx == 0.0
+    assert object_pose_at(obj, 9999).ry == 180.0
+}
+
+test "background gradient fills the frame and color clips composite with opacity" {
+    provide { std.sys.Fs.Empty } {
+    let p = tiny()
+    let empty = render_rgba(p, 160, 90, 0, ".")?
+    let top = rgb_at(empty, 160, 10, 0)
+    let bottom = rgb_at(empty, 160, 10, 89)
+    assert top == Rgb { r: 16, g: 32, b: 48 }
+    assert bottom == Rgb { r: 64, g: 80, b: 96 }
+
+    let ops: Vec<Op> = [
+        Op { op: "add_track", kind: "video" },
+        Op { op: "add_clip", track: "t1", kind: "color", color: .Some("#ff0000"), color2: .Some("#0000ff"), at_ms: 500, dur_ms: .Some(1000)},
+    ]
+    let q = apply_ops(move p, ops)?
+    let before = render_rgba(q, 160, 90, 499, ".")?
+    assert rgb_at(before, 160, 80, 0) == Rgb { r: 16, g: 32, b: 48 }
+    let inside = render_rgba(q, 160, 90, 1000, ".")?
+    let r_top = rgb_at(inside, 160, 80, 0)
+    let r_mid = rgb_at(inside, 160, 80, 45)
+    let r_bot = rgb_at(inside, 160, 80, 89)
+    assert r_top.r == 255 && r_top.b == 0
+    assert r_bot.b == 255 && r_bot.r == 0
+    assert r_mid.r >= 124 && r_mid.r <= 130 && r_mid.b >= 124 && r_mid.b <= 130
+    let after = render_rgba(q, 160, 90, 1500, ".")?
+    assert rgb_at(after, 160, 80, 0) == Rgb { r: 16, g: 32, b: 48 }
+
+    let faded = apply_ops(move q, [Op { op: "key_clip", clip: "c2", at_ms: 500, opacity: .Some(0.5)}])?
+    let half = render_rgba(faded, 160, 90, 500, ".")?
+    let hp = rgb_at(half, 160, 80, 45)
+    assert hp.r == 83 && hp.g == 28 && hp.b == 100
+
+    }
+}
+test "text clips draw bitmap glyph pixels at the expected size" {
+    provide { std.sys.Fs.Empty } {
+    let p = tiny()
+    let q = add_text_track(move p)?
+    let buf = render_rgba(q, 160, 90, 500, ".")?
+    // 8x8 glyph, cell = round(12 * 90 / 360) = 3 -> 24x24 px centered at (80, 45)
+    let lit: u64 = 0
+    let outside: u64 = 0
+    for y in 0..90u64 {
+        for x in 0..160u64 {
+            let c = rgb_at(buf, 160, x, y)
+            let white = c.r == 255 && c.g == 255 && c.b == 255
+            if white {
+                lit += 1u64
+                if x < 55u64 || x > 105u64 || y < 30u64 || y > 60u64 {
+                    outside += 1u64
+                }
+            }
+        }
+    }
+    assert lit > 80u64
+    assert outside == 0u64
+    // The letter O's center hole stays transparent.
+    let center = rgb_at(buf, 160, 80, 45)
+    assert center == Rgb { r: 40, g: 56, b: 72 }
+
+    }
+}
+test "3D box renders lit faces, culls back faces, and moves with keyframes" {
+    provide { std.sys.Fs.Empty } {
+    let p = tiny()
+    let q = apply_ops(move p, [
+        Op { op: "add_object", kind: "box", name: "Cube", x: .Some(0.0), y: .Some(0.0), z: .Some(0.0), sx: .Some(1.0), sy: .Some(1.0), sz: .Some(1.0), color: .Some("#ffffff"), opacity: .Some(1.0)},
+    ])?
+    let buf = render_rgba(q, 160, 90, 0, ".")?
+    let center = rgb_at(buf, 160, 80, 45)
+    assert center.r > 160 && center.g > 160 && center.b > 160
+    let corner = rgb_at(buf, 160, 4, 4)
+    assert corner == Rgb { r: 18, g: 34, b: 50 }
+
+    // Rotate so two faces are visible at different shading levels.
+    let spun = apply_ops(move q, [Op { op: "set_object", object: "o1", ry: .Some(35.0), rx: .Some(20.0)}])?
+    let sbuf = render_rgba(spun, 160, 90, 0, ".")?
+    let shades: Vec<u8> = []
+    for y in 25..65u64 {
+        for x in 60..100u64 {
+            let c = rgb_at(sbuf, 160, x, y)
+            if c.r > 120 && !shades.contains(c.r) {
+                shades.push(c.r)
+            }
+        }
+    }
+    assert shades.len() >= 2u64
+
+    // The cube moves right when x is keyed from -1.5 to 1.5 over one second.
+    let moving = apply_ops(move spun, [
+        Op { op: "set_object", object: "o1", rx: .Some(0.0), ry: .Some(0.0), x: .Some(-1.5)},
+        Op { op: "key_object", object: "o1", at_ms: 0, x: .Some(-1.5)},
+        Op { op: "key_object", object: "o1", at_ms: 1000, x: .Some(1.5)},
+    ])?
+    let early = render_rgba(moving, 160, 90, 50, ".")?
+    let late = render_rgba(moving, 160, 90, 950, ".")?
+    assert centroid_x(early, 160, 90) < 70.0
+    assert centroid_x(late, 160, 90) > 90.0
+
+    }
+}
+fn centroid_x(buf: Vec<u8>, w: u64, h: u64) -> f64 {
+    let sum: f64 = 0.0
+    let n: f64 = 0.0
+    for y in 0..h {
+        for x in 0..w {
+            let c = rgb_at(buf, w, x, y)
+            // lit pixels are bright grey; background has blue dominance
+            if c.r > 90u8 && c.r >= c.b {
+                sum += x.to_f64()
+                n += 1.0
+            }
+        }
+    }
+    if n == 0.0 { -1.0 } else { sum / n }
+}
+
+test "object behind the camera draws nothing" {
+    provide { std.sys.Fs.Empty } {
+    let p = tiny()
+    let q = apply_ops(move p, [
+        Op { op: "add_object", kind: "box", x: .Some(0.0), y: .Some(0.0), z: .Some(12.0), sx: .Some(1.0), sy: .Some(1.0), sz: .Some(1.0), color: .Some("#ffffff")},
+    ])?
+    let buf = render_rgba(q, 160, 90, 0, ".")?
+    assert rgb_at(buf, 160, 80, 45) == Rgb { r: 40, g: 56, b: 72 }
+
+    }
+}
+test "media clips read raw frames, honor time, and map transforms" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let td = std.r#test.TempDir.with_prefix("hemocut_media")?
+        defer std.r#test.TempDir.close_quiet(move td)
+        let root = std.r#test.TempDir.path(td)
+        let dir = std.r#test.TempDir.join(td, "m1")?
+        std.sys.Fs.make_dir_all(dir)?
+        // 2x2 frames: frame 0 red, frame 1 green.
+        let red: Vec<u8> = [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255]
+        let green: Vec<u8> = [0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255]
+        std.sys.Fs.write(std.r#test.TempDir.join(td, "m1/00000.rgba")?, red)?
+        std.sys.Fs.write(std.r#test.TempDir.join(td, "m1/00001.rgba")?, green)?
+
+        let p = tiny()
+        let q = apply_ops(move p, [
+            Op { op: "add_track", kind: "video" },
+            Op {
+                op: "add_clip", track: "t1", kind: "video", src: "m1", src_kind: "video"
+                src_w: .Some(2u64), src_h: .Some(2u64), src_fps: .Some(10u64), src_frames: .Some(2u64)
+                at_ms: 0u64, dur_ms: .Some(300u64), x: .Some(0.0), y: .Some(0.0), scale: .Some(1.0)
+            },
+        ])?
+        let f0 = render_rgba(q, 160, 90, 0, root.clone())?
+        let c0 = rgb_at(f0, 160, 80, 45)
+        assert c0.r == 255 && c0.g == 0 && c0.b == 0
+        let f1 = render_rgba(q, 160, 90, 150, root.clone())?
+        let c1 = rgb_at(f1, 160, 80, 45)
+        assert c1.r == 0 && c1.g == 255 && c1.b == 0
+        // At 10 fps, t=150ms samples frame 1; t=50ms samples frame 0.
+        let f_early = render_rgba(q, 160, 90, 50, root.clone())?
+        assert rgb_at(f_early, 160, 80, 45).r == 255
+        // After the clip ends the background returns.
+        let f_end = render_rgba(q, 160, 90, 300, root.clone())?
+        assert rgb_at(f_end, 160, 80, 45) == Rgb { r: 40, g: 56, b: 72 }
+        // Shift right by half a frame (80 px): the left edge is uncovered.
+        let shifted = apply_ops(move q, [
+            Op { op: "set_clip_transform", clip: "c2", x: .Some(80.0)},
+        ])?
+        let fs = render_rgba(shifted, 160, 90, 0, root.clone())?
+        assert rgb_at(fs, 160, 20, 45) == Rgb { r: 40, g: 56, b: 72 }
+        assert rgb_at(fs, 160, 120, 45).r == 255
+        // Missing media is a clean engine error, not a silent skip.
+        let missing = apply_ops(move shifted, [
+            Op { op: "set_clip_transform", clip: "c2", x: .Some(0.0)},
+            Op { op: "set_project", name: "Still missing" },
+            Op { op: "add_clip", track: "t1", kind: "image", src: "gone", src_kind: "image", src_w: .Some(2u64), src_h: .Some(2u64), src_frames: .Some(1u64), at_ms: 400, dur_ms: .Some(100)},
+        ])?
+        let msg = try {
+            let _ = render_rgba(missing, 32, 18, 450, root.clone())?
+            "no error"
+        } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+        assert msg.contains("cannot read media frame")
+    }
+}
+
+test "colors parse strictly" {
+    let c = parse_color("#ff8000")
+    assert c.r == 255 && c.g == 128 && c.b == 0
+    assert valid_color("#0a0B0c")
+    assert !valid_color("0a0B0c")
+    assert !valid_color("#0a0B0")
+    assert !valid_color("#gggggg")
+    assert valid_src_id("m_abc-123")
+    assert !valid_src_id("../etc")
+    assert !valid_src_id("")
+}
+
+test "explicit ids are honored and duplicates rejected" {
+    let p = tiny()
+    let ops: Vec<Op> = [
+        Op { op: "add_track", kind: "overlay", id: "titles" },
+        Op { op: "add_clip", track: "titles", kind: "text", text: "Hi", id: "headline", at_ms: 0, dur_ms: .Some(500) },
+    ]
+    let q = apply_ops(move p, ops)?
+    assert q.tracks[0].id == "titles"
+    assert q.tracks[0].clips[0].id == "headline"
+    let dup = try {
+        let _ = apply_ops(move q.clone(), [Op { op: "add_track", id: "titles" }])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert dup.contains("already in use")
+    let bad = try {
+        let _ = apply_ops(move q, [Op { op: "add_clip", track: "titles", kind: "text", id: "9bad id" }])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert bad.contains("must start with a letter")
+}
+
+test "clips on one track cannot overlap in time" {
+    let p = tiny()
+    let msg = try {
+        let _ = apply_ops(move p.clone(), [
+            Op { op: "add_track", kind: "video" },
+            Op { op: "add_clip", track: "t1", kind: "color", at_ms: 0, dur_ms: .Some(1000) },
+            Op { op: "add_clip", track: "t1", kind: "color", at_ms: 500, dur_ms: .Some(1000) },
+        ])?
+        "no error"
+    } catch { Error.Bad { detail } => detail, Error.Media { detail } => detail }
+    assert msg.contains("overlaps")
+    let ok = apply_ops(move p, [
+        Op { op: "add_track", kind: "video" },
+        Op { op: "add_clip", track: "t1", kind: "color", at_ms: 0, dur_ms: .Some(1000) },
+        Op { op: "add_clip", track: "t1", kind: "color", at_ms: 1000, dur_ms: .Some(1000) },
+        Op { op: "add_track", kind: "overlay", id: "ov" },
+        Op { op: "add_clip", track: "ov", kind: "text", text: "A", at_ms: 0, dur_ms: .Some(1000) },
+        Op { op: "add_clip", track: "ov", kind: "text", text: "B", at_ms: 1000, dur_ms: .Some(1000) },
+    ])?
+    assert ok.tracks.len() == 2
+}

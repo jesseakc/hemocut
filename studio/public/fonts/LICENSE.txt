@@ -1,0 +1,9 @@
+Bundled web fonts (SIL Open Font License 1.1)
+
+- Syne (variable weight) — Copyright 2018 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
+- IBM Plex Sans (variable weight) — Copyright 2017 IBM Corp.
+- IBM Plex Mono (Regular, Medium, SemiBold) — Copyright 2017 IBM Corp.
+
+These fonts are licensed under the SIL Open Font License, Version 1.1.
+The full license text is available at https://openfontlicense.org/open-font-license-official-text/
+Files are latin subsets served by Google Fonts and redistributed here unmodified.

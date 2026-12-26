@@ -1,0 +1,8 @@
+Package {
+    name: "hemocut"
+    version: "0.1.0"
+    toolchain: "0.0.23"
+    entry: "hemocut.main"
+    caps: [.Fs, .Env, .Stdio]
+    test_caps: [.Fs, .Env, .Stdio, .Clock, .Random]
+}

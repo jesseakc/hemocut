@@ -1,0 +1,17 @@
+{
+  "name": "@hemocut/studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hemocut studio: zero-dependency Node server + mobile-first PWA for the Hemocut Blood engine",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "build:engine": "cd ../engine && blood build hemocut.main -o ../bin/hemocut-engine",
+    "gen:font": "node ../scripts/gen-font.mjs"
+  }
+}

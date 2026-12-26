@@ -1,0 +1,184 @@
+/// The starter project: a 12 second promo with two gradient cards, animated
+/// title text, and a small lit 3D scene.
+namespace hemocut
+
+fn spin_key(t_ms: u64, y: f64, ry: f64, rx: f64, x: f64) -> ObjectKey {
+    ObjectKey { t_ms, x, y, z: 0.0, rx, ry, rz: 0.0, sx: 1.5, sy: 1.5, sz: 1.5 }
+}
+
+pub fn demo() -> Project {
+    let intro = Clip {
+        id: "c1"
+        kind: "color"
+        name: "Intro card"
+        start_ms: 0
+        dur_ms: 4200
+        color: "#190a31"
+        color2: "#43102f"
+        keyframes: [
+            ClipKey { t_ms: 0, opacity: 1.0 },
+            ClipKey { t_ms: 3800, opacity: 1.0 },
+            ClipKey { t_ms: 4200, opacity: 0.0 },
+        ]
+    }
+    let main = Clip {
+        id: "c2"
+        kind: "color"
+        name: "Main card"
+        start_ms: 4200
+        dur_ms: 7800
+        color: "#07101f"
+        color2: "#16264d"
+    }
+    let title = Clip {
+        id: "c3"
+        kind: "text"
+        name: "Title"
+        start_ms: 250
+        dur_ms: 3800
+        text: "HEMOCUT"
+        color: "#ffffff"
+        y: -300.0
+        scale: 5.5
+        keyframes: [
+            ClipKey { t_ms: 0, y: -330.0, scale: 4.4, opacity: 0.0 },
+            ClipKey { t_ms: 500, y: -300.0, scale: 5.5, opacity: 1.0 },
+            ClipKey { t_ms: 2900, y: -300.0, scale: 5.5, opacity: 1.0 },
+            ClipKey { t_ms: 3800, y: -270.0, scale: 6.2, opacity: 0.0 },
+        ]
+    }
+    let tag = Clip {
+        id: "c4"
+        kind: "text"
+        name: "Tagline"
+        start_ms: 4600
+        dur_ms: 6200
+        text: "CUT - DIRECT - RENDER"
+        color: "#22d3ee"
+        y: 390.0
+        scale: 1.5
+        keyframes: [
+            ClipKey { t_ms: 0, y: 390.0, scale: 1.5, opacity: 0.0 },
+            ClipKey { t_ms: 450, y: 390.0, scale: 1.5, opacity: 1.0 },
+            ClipKey { t_ms: 5700, y: 390.0, scale: 1.5, opacity: 1.0 },
+            ClipKey { t_ms: 6200, y: 390.0, scale: 1.5, opacity: 0.0 },
+        ]
+    }
+    let hint = Clip {
+        id: "c5"
+        kind: "text"
+        name: "Hint"
+        start_ms: 5000
+        dur_ms: 5200
+        text: "AI VIDEO + 3D FROM YOUR PHONE"
+        color: "#a5b4fc"
+        y: 250.0
+        scale: 1.15
+        keyframes: [
+            ClipKey { t_ms: 0, y: 250.0, scale: 1.15, opacity: 0.0 },
+            ClipKey { t_ms: 500, y: 250.0, scale: 1.15, opacity: 0.9 },
+            ClipKey { t_ms: 4700, y: 250.0, scale: 1.15, opacity: 0.9 },
+            ClipKey { t_ms: 5200, y: 250.0, scale: 1.15, opacity: 0.0 },
+        ]
+    }
+
+    let hero = SceneObject {
+        id: "o1"
+        kind: "box"
+        name: "Hero cube"
+        x: -0.25
+        y: -0.35
+        z: 0.0
+        rx: 10.0
+        ry: 24.0
+        sx: 1.55
+        sy: 1.55
+        sz: 1.55
+        color: "#ff3b5c"
+        keyframes: [
+            spin_key(0, -0.35, 24.0, 10.0, -0.25),
+            spin_key(1500, -0.20, 90.0, 24.0, 0.15),
+            spin_key(3000, -0.35, 150.0, 8.0, -0.10),
+            spin_key(4500, -0.20, 210.0, 22.0, 0.20),
+            spin_key(6000, -0.35, 270.0, 8.0, -0.20),
+            spin_key(9000, -0.25, 400.0, 16.0, 0.05),
+            spin_key(12000, -0.35, 500.0, 10.0, -0.25),
+        ]
+    }
+    let floor = SceneObject {
+        id: "o2"
+        kind: "plane"
+        name: "Floor"
+        x: 0.0
+        y: -1.42
+        z: -0.4
+        rx: -90.0
+        sx: 10.0
+        sy: 8.0
+        sz: 1.0
+        color: "#33246b"
+        opacity: 0.92
+    }
+    let gem = SceneObject {
+        id: "o3"
+        kind: "box"
+        name: "Amber gem"
+        x: 2.05
+        y: 0.75
+        z: -1.2
+        rx: 30.0
+        ry: 20.0
+        sx: 0.62
+        sy: 0.62
+        sz: 0.62
+        color: "#ffb020"
+        keyframes: [
+            ObjectKey { t_ms: 0, x: 2.05, y: 0.55, z: -1.2, rx: 28.0, ry: 15.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 1600, x: 2.05, y: 1.05, z: -1.2, rx: 70.0, ry: 150.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 3200, x: 2.05, y: 0.55, z: -1.2, rx: 28.0, ry: 270.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 4800, x: 2.05, y: 1.05, z: -1.2, rx: 70.0, ry: 420.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 6400, x: 2.05, y: 0.55, z: -1.2, rx: 28.0, ry: 560.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 9600, x: 2.05, y: 1.0, z: -1.2, rx: 60.0, ry: 800.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+            ObjectKey { t_ms: 12000, x: 2.05, y: 0.55, z: -1.2, rx: 28.0, ry: 1000.0, sx: 0.62, sy: 0.62, sz: 0.62 },
+        ]
+    }
+    let node = SceneObject {
+        id: "o4"
+        kind: "box"
+        name: "Cyan node"
+        x: -2.15
+        y: 0.25
+        z: -0.9
+        rx: 20.0
+        ry: -25.0
+        sx: 0.52
+        sy: 0.52
+        sz: 0.52
+        color: "#22d3ee"
+        keyframes: [
+            ObjectKey { t_ms: 0, x: -2.15, y: 0.25, z: -0.9, rx: 20.0, ry: -25.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+            ObjectKey { t_ms: 2400, x: -2.15, y: 0.85, z: -0.9, rx: 70.0, ry: -200.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+            ObjectKey { t_ms: 4800, x: -2.15, y: 0.25, z: -0.9, rx: 20.0, ry: -380.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+            ObjectKey { t_ms: 7200, x: -2.15, y: 0.85, z: -0.9, rx: 70.0, ry: -560.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+            ObjectKey { t_ms: 9600, x: -2.15, y: 0.25, z: -0.9, rx: 20.0, ry: -740.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+            ObjectKey { t_ms: 12000, x: -2.15, y: 0.65, z: -0.9, rx: 50.0, ry: -900.0, sx: 0.52, sy: 0.52, sz: 0.52 },
+        ]
+    }
+
+    Project {
+        name: "Hemo Demo"
+        fps: 30
+        width: 1920
+        height: 1080
+        duration_ms: 12_000
+        background: "#070711"
+        background2: "#1b1236"
+        next_id: 6
+        tracks: [
+            Track { id: "t1", name: "Footage", kind: "video", clips: [intro, main] },
+            Track { id: "t2", name: "Titles", kind: "overlay", clips: [title, tag] },
+            Track { id: "t3", name: "Captions", kind: "overlay", clips: [hint] },
+        ]
+        scene: Scene { camera: Camera {}, objects: [hero, floor, gem, node] }
+    }
+}

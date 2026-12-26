@@ -1,0 +1,210 @@
+/// Hemocut's project document model. Every type here is plain data and maps 1:1 to
+/// the JSON stored by the studio and exchanged by the engine CLI.
+namespace hemocut
+
+/// One animation key for a 2D clip. `t_ms` is relative to the clip start.
+@derive(std.Json, std.Show)
+pub struct ClipKey {
+    pub t_ms: u64 = 0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub scale: f64 = 1.0
+    pub rotation: f64 = 0.0
+    pub opacity: f64 = 1.0
+}
+
+/// One animation key for a 3D object. `t_ms` is relative to the object start.
+@derive(std.Json, std.Show)
+pub struct ObjectKey {
+    pub t_ms: u64 = 0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    pub rz: f64 = 0.0
+    pub sx: f64 = 1.0
+    pub sy: f64 = 1.0
+    pub sz: f64 = 1.0
+}
+
+/// A timed item on a track.
+///
+/// Kinds: `color` (full-frame gradient card), `image` and `video` (full-frame media
+/// with pan/zoom/rotate), and `text` (bitmap-font overlay). Overlay clips ignore
+/// `rotation`; color clips ignore transforms and keyframes other than `opacity`.
+@derive(std.Json, std.Show)
+pub struct Clip {
+    pub id: str = ""
+    pub kind: str = "color"
+    pub name: str = ""
+    pub start_ms: u64 = 0
+    pub dur_ms: u64 = 3000
+    pub trim_in_ms: u64 = 0
+    pub src: str = ""
+    pub src_kind: str = ""
+    pub src_w: u64 = 0
+    pub src_h: u64 = 0
+    pub src_fps: u64 = 0
+    pub src_frames: u64 = 0
+    pub text: str = ""
+    pub color: str = "#ffffff"
+    pub color2: str = "#000000"
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub scale: f64 = 1.0
+    pub rotation: f64 = 0.0
+    pub opacity: f64 = 1.0
+    pub keyframes: Vec<ClipKey> = []
+}
+
+/// An ordered stack of clips. `kind` is `video` (bottom footage layers) or
+/// `overlay` (text layers drawn above footage and the 3D scene).
+@derive(std.Json, std.Show)
+pub struct Track {
+    pub id: str = ""
+    pub name: str = ""
+    pub kind: str = "video"
+    pub clips: Vec<Clip> = []
+}
+
+/// A lit, flat-shaded primitive. Kind is `box` or double-sided `plane` (XY plane).
+@derive(std.Json, std.Show)
+pub struct SceneObject {
+    pub id: str = ""
+    pub kind: str = "box"
+    pub name: str = ""
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    pub rz: f64 = 0.0
+    pub sx: f64 = 1.0
+    pub sy: f64 = 1.0
+    pub sz: f64 = 1.0
+    pub color: str = "#e85d75"
+    pub opacity: f64 = 1.0
+    pub start_ms: u64 = 0
+    pub dur_ms: u64 = 3_600_000
+    pub keyframes: Vec<ObjectKey> = []
+}
+
+/// Perspective camera. `rx` is pitch in degrees (positive looks up), `ry` is yaw
+/// (positive turns left), `fov` is the vertical field of view in degrees.
+@derive(std.Json, std.Show)
+pub struct Camera {
+    pub x: f64 = 0.6
+    pub y: f64 = 1.8
+    pub z: f64 = 6.4
+    pub rx: f64 = -10.0
+    pub ry: f64 = 8.0
+    pub fov: f64 = 50.0
+}
+
+/// The 3D layer. Objects are drawn above footage tracks and below overlay tracks.
+@derive(std.Json, std.Show)
+pub struct Scene {
+    pub camera: Camera = Camera {}
+    pub objects: Vec<SceneObject> = []
+}
+
+/// The whole edit document. All times are integer milliseconds.
+@derive(std.Json, std.Show)
+pub struct Project {
+    pub version: u64 = 1
+    pub name: str = "Untitled"
+    pub fps: u64 = 30
+    pub width: u64 = 1920
+    pub height: u64 = 1080
+    pub duration_ms: u64 = 12_000
+    pub background: str = "#0b0b14"
+    pub background2: str = "#1c1030"
+    pub next_id: u64 = 1
+    pub tracks: Vec<Track> = []
+    pub scene: Scene = Scene {}
+}
+
+/// An edit instruction. Only the fields relevant to `op` are read; see
+/// `edit.apply_op` for the list and semantics.
+@derive(std.Json)
+pub struct Op {
+    pub op: str = ""
+    pub track: str = ""
+    pub clip: str = ""
+    pub object: str = ""
+    pub id: str = ""
+    pub kind: str = ""
+    pub name: str = ""
+    pub at_ms: u64 = 0
+    pub start_ms: Option<u64> = .None
+    pub dur_ms: Option<u64> = .None
+    pub trim_in_ms: Option<u64> = .None
+    pub text: str = ""
+    pub src: str = ""
+    pub src_kind: str = ""
+    pub src_w: Option<u64> = .None
+    pub src_h: Option<u64> = .None
+    pub src_fps: Option<u64> = .None
+    pub src_frames: Option<u64> = .None
+    pub color: Option<str> = .None
+    pub color2: Option<str> = .None
+    pub x: Option<f64> = .None
+    pub y: Option<f64> = .None
+    pub z: Option<f64> = .None
+    pub rx: Option<f64> = .None
+    pub ry: Option<f64> = .None
+    pub rz: Option<f64> = .None
+    pub sx: Option<f64> = .None
+    pub sy: Option<f64> = .None
+    pub sz: Option<f64> = .None
+    pub scale: Option<f64> = .None
+    pub rotation: Option<f64> = .None
+    pub opacity: Option<f64> = .None
+    pub fov: Option<f64> = .None
+    pub width: Option<u64> = .None
+    pub height: Option<u64> = .None
+    pub fps: Option<u64> = .None
+    pub duration_ms: Option<u64> = .None
+    pub background: Option<str> = .None
+    pub background2: Option<str> = .None
+}
+
+/// An `apply` request read from stdin: a project plus an ordered list of ops.
+@derive(std.Json)
+pub struct ApplyRequest {
+    pub project: Option<Project> = .None
+    pub ops: Vec<Op> = []
+}
+
+/// Engine failure with a human-readable detail message.
+@derive(std.Show)
+pub enum Error {
+    Bad { detail: str }
+    Media { detail: str }
+}
+
+/// Summary returned by `info`.
+@derive(std.Json)
+pub struct Summary {
+    pub name: str = ""
+    pub fps: u64 = 0
+    pub width: u64 = 0
+    pub height: u64 = 0
+    pub duration_ms: u64 = 0
+    pub total_frames: u64 = 0
+    pub tracks: u64 = 0
+    pub clips: u64 = 0
+    pub objects: u64 = 0
+    pub content_end_ms: u64 = 0
+}
+
+/// Number of frames needed to cover the project duration.
+pub fn total_frames(p: Project) -> u64 {
+    (p.duration_ms * p.fps + 999u64) / 1000u64
+}
+
+/// Project timestamp of a frame index: `floor(frame * 1000 / fps)`.
+pub fn frame_time_ms(p: Project, frame: u64) -> u64 {
+    (frame * 1000u64) / p.fps
+}

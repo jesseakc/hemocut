@@ -1,0 +1,118 @@
+/// Keyframe sampling. Keys interpolate with smoothstep easing; a track with no
+/// keys uses the clip/object's base transform, and times outside the key range
+/// clamp to the first or last key.
+namespace hemocut
+
+/// Sampled 2D transform of a clip at one instant.
+@derive(std.Copy, std.Show)
+pub struct ClipPose {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub scale: f64 = 1.0
+    pub rotation: f64 = 0.0
+    pub opacity: f64 = 1.0
+}
+
+/// Sampled 3D transform of a scene object at one instant.
+@derive(std.Copy, std.Show)
+pub struct ObjectPose {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    pub rz: f64 = 0.0
+    pub sx: f64 = 1.0
+    pub sy: f64 = 1.0
+    pub sz: f64 = 1.0
+}
+
+/// Cubic smoothstep: 0 at 0, 1 at 1, zero slope at both ends.
+pub fn smooth(t: f64) -> f64 {
+    let x = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t }
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// Linear blend.
+pub fn lerp(a: f64, b: f64, w: f64) -> f64 {
+    a + (b - a) * w
+}
+
+/// Index pair (previous, next) around `rel_ms`. Both are the same key when
+/// `rel_ms` lies outside every key's time range.
+priv fn key_span(times: Vec<u64>, rel_ms: u64) -> (u64, u64) {
+    let prev: Option<u64> = .None
+    let next: Option<u64> = .None
+    for i in 0..times.len() {
+        let kt = times[i]
+        if kt <= rel_ms {
+            let better = match prev {
+                .None => true,
+                .Some(pi) => kt >= times[pi],
+            }
+            if better { prev = .Some(i) }
+        }
+        if kt >= rel_ms {
+            let better = match next {
+                .None => true,
+                .Some(ni) => kt <= times[ni],
+            }
+            if better { next = .Some(i) }
+        }
+    }
+    let p = prev ?? next ?? 0u64
+    let n = next ?? p
+    (p, n)
+}
+
+/// Interpolation weight between keys `p` and `n` at `rel_ms`.
+priv fn key_weight(times: Vec<u64>, p: u64, n: u64, rel_ms: u64) -> f64 {
+    let ta = times[p]
+    let tb = times[n]
+    if tb <= ta { return 1.0 }
+    smooth((rel_ms - ta).to_f64() / (tb - ta).to_f64())
+}
+
+/// Sample a clip's 2D transform at `rel_ms` milliseconds from its start.
+pub fn clip_pose_at(clip: Clip, rel_ms: u64) -> ClipPose {
+    if clip.keyframes.len() == 0 {
+        return ClipPose { x: clip.x, y: clip.y, scale: clip.scale, rotation: clip.rotation, opacity: clip.opacity }
+    }
+    let ks = clip.keyframes
+    let times: Vec<u64> = ks.map { k => k.t_ms }
+    let (p, n) = key_span(times, rel_ms)
+    let w = key_weight(times, p, n, rel_ms)
+    let a = ks[p]
+    let b = ks[n]
+    ClipPose {
+        x: lerp(a.x, b.x, w)
+        y: lerp(a.y, b.y, w)
+        scale: lerp(a.scale, b.scale, w)
+        rotation: lerp(a.rotation, b.rotation, w)
+        opacity: lerp(a.opacity, b.opacity, w)
+    }
+}
+
+/// Sample a 3D object's transform at `rel_ms` milliseconds from its start.
+pub fn object_pose_at(obj: SceneObject, rel_ms: u64) -> ObjectPose {
+    if obj.keyframes.len() == 0 {
+        return ObjectPose { x: obj.x, y: obj.y, z: obj.z, rx: obj.rx, ry: obj.ry, rz: obj.rz, sx: obj.sx, sy: obj.sy, sz: obj.sz }
+    }
+    let ks = obj.keyframes
+    let times: Vec<u64> = ks.map { k => k.t_ms }
+    let (p, n) = key_span(times, rel_ms)
+    let w = key_weight(times, p, n, rel_ms)
+    let a = ks[p]
+    let b = ks[n]
+    ObjectPose {
+        x: lerp(a.x, b.x, w)
+        y: lerp(a.y, b.y, w)
+        z: lerp(a.z, b.z, w)
+        rx: lerp(a.rx, b.rx, w)
+        ry: lerp(a.ry, b.ry, w)
+        rz: lerp(a.rz, b.rz, w)
+        sx: lerp(a.sx, b.sx, w)
+        sy: lerp(a.sy, b.sy, w)
+        sz: lerp(a.sz, b.sz, w)
+    }
+}

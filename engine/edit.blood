@@ -1,0 +1,916 @@
+/// Validation and edit operations. Every op transforms a project deterministically;
+/// `apply_ops` validates the final document, so a failed apply never returns a
+/// partial project.
+namespace hemocut
+
+pub const MAX_DURATION_MS: u64 = 3_600_000
+pub const MAX_DIMENSION: u64 = 4_096
+pub const MIN_DIMENSION: u64 = 16
+pub const MAX_FPS: u64 = 120
+pub const MIN_FPS: u64 = 1
+
+fn is_hex_digit(c: u8) -> bool {
+    (c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8) || (c >= 65u8 && c <= 70u8)
+}
+
+/// True for `#rrggbb` colors.
+pub fn valid_color(s: str) -> bool {
+    if s.len() != 7 {
+        return false
+    }
+    if s.byte(0) != 35u8 {
+        return false
+    }
+    for i in 1..7 {
+        if !is_hex_digit(s.byte(i)) {
+            return false
+        }
+    }
+    true
+}
+
+/// Media ids are folder names: 1..64 chars of lowercase letters, digits, `_` or `-`.
+pub fn valid_src_id(s: str) -> bool {
+    if s.len() < 1 || s.len() > 64 {
+        return false
+    }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 95u8 || c == 45u8
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+/// Explicit ids chosen by a caller: 1..48 chars of letters, digits, `_` or `-`, starting with a letter or `_`.
+pub fn valid_explicit_id(s: str) -> bool {
+    if s.len() < 1 || s.len() > 48 {
+        return false
+    }
+    let c0 = s.byte(0)
+    let first_ok = (c0 >= 65u8 && c0 <= 90u8) || (c0 >= 97u8 && c0 <= 122u8) || c0 == 95u8
+    if !first_ok {
+        return false
+    }
+    for i in 1..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 95u8 || c == 45u8
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+fn valid_clip_kind(kind: str) -> bool {
+    kind == "color" || kind == "image" || kind == "video" || kind == "text"
+}
+
+fn valid_track_kind(kind: str) -> bool {
+    kind == "video" || kind == "overlay"
+}
+
+fn valid_object_kind(kind: str) -> bool {
+    kind == "box" || kind == "plane"
+}
+
+fn clip_fits_track(track_kind: str, clip_kind: str) -> bool {
+    if track_kind == "overlay" {
+        clip_kind == "text"
+    } else {
+        clip_kind == "color" || clip_kind == "image" || clip_kind == "video"
+    }
+}
+
+fn finite_in_range(v: f64, lo: f64, hi: f64) -> bool {
+    v.is_finite() && v >= lo && v <= hi
+}
+
+/// Find a track's index by id.
+pub fn find_track(p: Project, id: str) -> Option<u64> {
+    for i in 0..p.tracks.len() {
+        if p.tracks[i].id == id {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+/// Find a clip's (track index, clip index) by id.
+pub fn find_clip(p: Project, id: str) -> Option<(u64, u64)> {
+    for ti in 0..p.tracks.len() {
+        for ci in 0..p.tracks[ti].clips.len() {
+            if p.tracks[ti].clips[ci].id == id {
+                return .Some((ti, ci))
+            }
+        }
+    }
+    .None
+}
+
+/// Find an object's index by id.
+pub fn find_object(p: Project, id: str) -> Option<u64> {
+    for i in 0..p.scene.objects.len() {
+        if p.scene.objects[i].id == id {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+fn id_in_use(p: Project, id: str) -> bool {
+    if find_track(p, id) is .Some(_) {
+        return true
+    }
+    if find_clip(p, id) is .Some(_) {
+        return true
+    }
+    find_object(p, id) is .Some(_)
+}
+
+priv fn fresh_id(mut p: Project, prefix: str) -> str {
+    loop (i: u64 = p.next_id) {
+        let candidate = "$prefix$i"
+        if !id_in_use(p, candidate) {
+            p.next_id = i + 1u64
+            break candidate
+        }
+        continue(i + 1u64)
+    }
+}
+
+/// Use the caller's explicit id when given, otherwise mint a fresh one.
+priv fn take_or_make_id(mut p: Project, move wanted: str, prefix: str, what: str) -> str fails { Error } {
+    if wanted.is_empty() {
+        return fresh_id(mut p, prefix)
+    }
+    if !valid_explicit_id(wanted) {
+        fail Error.Bad { detail: "${what} id '${wanted}' must start with a letter or _ and use only letters, digits, _ or -" }
+    }
+    if id_in_use(p, wanted) {
+        fail Error.Bad { detail: "${what} id '${wanted}' is already in use" }
+    }
+    wanted
+}
+
+/// Grow `duration_ms` so a clip ending at `end_ms` fits, up to the engine limit.
+priv fn ensure_fit(mut p: Project, end_ms: u64) fails { Error } {
+    if end_ms > MAX_DURATION_MS {
+        fail Error.Bad { detail: "clip would end at ${end_ms}ms, beyond the ${MAX_DURATION_MS}ms limit" }
+    }
+    if end_ms > p.duration_ms {
+        p.duration_ms = end_ms
+    }
+}
+
+fn order_u64(a: u64, b: u64) -> std.Ordering {
+    a.cmp(b)
+}
+
+fn check_unique(mut ids: Vec<str>, what: str) fails { Error } {
+    ids.sort_by { (a, b) -> std.Ordering => a.cmp(b) }
+    if ids.len() > 1 {
+        for i in 1..ids.len() {
+            if ids[i] == ids[i - 1u64] {
+                fail Error.Bad { detail: "duplicate ${what} id '${ids[i]}'" }
+            }
+        }
+    }
+}
+
+/// Validate every field, id and cross-reference of a project. The first problem
+/// is reported as `Error.Bad` with a detail naming the offending id.
+pub fn validate(p: Project) fails { Error } {
+    if p.version != 1u64 {
+        fail Error.Bad { detail: "unsupported project version ${p.version} (expected 1)" }
+    }
+    if p.name.trim().is_empty() {
+        fail Error.Bad { detail: "project name is empty" }
+    }
+    if p.fps < MIN_FPS || p.fps > MAX_FPS {
+        fail Error.Bad { detail: "fps ${p.fps} is outside ${MIN_FPS}..=${MAX_FPS}" }
+    }
+    if p.width < MIN_DIMENSION || p.width > MAX_DIMENSION || p.height < MIN_DIMENSION || p.height > MAX_DIMENSION {
+        fail Error.Bad { detail: "size ${p.width}x${p.height} is outside ${MIN_DIMENSION}..=${MAX_DIMENSION}" }
+    }
+    if p.duration_ms < 1u64 || p.duration_ms > MAX_DURATION_MS {
+        fail Error.Bad { detail: "duration_ms ${p.duration_ms} is outside 1..=${MAX_DURATION_MS}" }
+    }
+    if !valid_color(p.background) {
+        fail Error.Bad { detail: "background '${p.background}' is not #rrggbb" }
+    }
+    if !valid_color(p.background2) {
+        fail Error.Bad { detail: "background2 '${p.background2}' is not #rrggbb" }
+    }
+    if p.next_id < 1u64 {
+        fail Error.Bad { detail: "next_id must be at least 1" }
+    }
+
+    let tids: Vec<str> = []
+    let cids: Vec<str> = []
+    for ti in 0..p.tracks.len() {
+        tids.push(p.tracks[ti].id.clone())
+        let tid = p.tracks[ti].id.clone()
+        let tkind = p.tracks[ti].kind.clone()
+        if tid.trim().is_empty() {
+            fail Error.Bad { detail: "track ${ti} has an empty id" }
+        }
+        if !valid_track_kind(tkind) {
+            fail Error.Bad { detail: "track ${tid} has unknown kind '${tkind}'" }
+        }
+        for ci in 0..p.tracks[ti].clips.len() {
+            let cid = p.tracks[ti].clips[ci].id.clone()
+            let ckind = p.tracks[ti].clips[ci].kind.clone()
+            cids.push(cid.clone())
+            if cid.trim().is_empty() {
+                fail Error.Bad { detail: "track ${tid} has a clip with an empty id" }
+            }
+            if !valid_clip_kind(ckind) {
+                fail Error.Bad { detail: "clip ${cid} has unknown kind '${ckind}'" }
+            }
+            if !clip_fits_track(tkind, ckind) {
+                fail Error.Bad { detail: "clip ${cid} (${ckind}) cannot live on ${tkind} track ${tid}" }
+            }
+            let start = p.tracks[ti].clips[ci].start_ms
+            let dur = p.tracks[ti].clips[ci].dur_ms
+            if dur < 1u64 {
+                fail Error.Bad { detail: "clip ${cid} has dur_ms 0" }
+            }
+            if start > MAX_DURATION_MS || dur > MAX_DURATION_MS || start + dur > p.duration_ms {
+                fail Error.Bad { detail: "clip ${cid} ends at ${start + dur}ms, beyond project duration ${p.duration_ms}ms" }
+            }
+            let cx = p.tracks[ti].clips[ci].x
+            let cy = p.tracks[ti].clips[ci].y
+            let crot = p.tracks[ti].clips[ci].rotation
+            if !cx.is_finite() || !cy.is_finite() || !crot.is_finite() {
+                fail Error.Bad { detail: "clip ${cid} has a non-finite transform" }
+            }
+            let cscale = p.tracks[ti].clips[ci].scale
+            if !finite_in_range(cscale, 0.0, 100.0) {
+                fail Error.Bad { detail: "clip ${cid} scale ${cscale} is outside 0..=100" }
+            }
+            let cop = p.tracks[ti].clips[ci].opacity
+            if !finite_in_range(cop, 0.0, 1.0) {
+                fail Error.Bad { detail: "clip ${cid} opacity ${cop} is outside 0..=1" }
+            }
+            let c1 = p.tracks[ti].clips[ci].color.clone()
+            let c2 = p.tracks[ti].clips[ci].color2.clone()
+            if !valid_color(c1) {
+                fail Error.Bad { detail: "clip ${cid} color '${c1}' is not #rrggbb" }
+            }
+            if !valid_color(c2) {
+                fail Error.Bad { detail: "clip ${cid} color2 '${c2}' is not #rrggbb" }
+            }
+            if ckind == "image" || ckind == "video" {
+                let src = p.tracks[ti].clips[ci].src.clone()
+                if !valid_src_id(src) {
+                    fail Error.Bad { detail: "clip ${cid} needs a media src id (got '${src}')" }
+                }
+                let sw = p.tracks[ti].clips[ci].src_w
+                let sh = p.tracks[ti].clips[ci].src_h
+                if sw < 1u64 || sh < 1u64 || sw > MAX_DIMENSION || sh > MAX_DIMENSION {
+                    fail Error.Bad { detail: "clip ${cid} has invalid media size ${sw}x${sh}" }
+                }
+                if p.tracks[ti].clips[ci].src_frames < 1u64 {
+                    fail Error.Bad { detail: "clip ${cid} has src_frames 0" }
+                }
+                if ckind == "video" && p.tracks[ti].clips[ci].src_fps < 1u64 {
+                    fail Error.Bad { detail: "clip ${cid} has src_fps 0" }
+                }
+            }
+            for k in 0..p.tracks[ti].clips[ci].keyframes.len() {
+                let kt = p.tracks[ti].clips[ci].keyframes[k].t_ms
+                if kt > dur {
+                    fail Error.Bad { detail: "clip ${cid} key ${k} at ${kt}ms is past clip end ${dur}ms" }
+                }
+                let ks = p.tracks[ti].clips[ci].keyframes[k].scale
+                if !finite_in_range(ks, 0.0, 100.0) {
+                    fail Error.Bad { detail: "clip ${cid} key ${k} scale ${ks} is outside 0..=100" }
+                }
+                let kop = p.tracks[ti].clips[ci].keyframes[k].opacity
+                if !finite_in_range(kop, 0.0, 1.0) {
+                    fail Error.Bad { detail: "clip ${cid} key ${k} opacity ${kop} is outside 0..=1" }
+                }
+                let kx = p.tracks[ti].clips[ci].keyframes[k].x
+                let ky = p.tracks[ti].clips[ci].keyframes[k].y
+                let kr = p.tracks[ti].clips[ci].keyframes[k].rotation
+                if !kx.is_finite() || !ky.is_finite() || !kr.is_finite() {
+                    fail Error.Bad { detail: "clip ${cid} key ${k} has a non-finite transform" }
+                }
+            }
+        }
+    }
+
+    check_unique(mut tids, "track")?
+    check_unique(mut cids, "clip")?
+
+    // Clips on one track never overlap in time.
+    for ti in 0..p.tracks.len() {
+        let spans: Vec<(u64, u64, str)> = []
+        for ci in 0..p.tracks[ti].clips.len() {
+            spans.push((p.tracks[ti].clips[ci].start_ms, p.tracks[ti].clips[ci].start_ms + p.tracks[ti].clips[ci].dur_ms, p.tracks[ti].clips[ci].id.clone()))
+        }
+        spans.sort_by { (a, b) -> std.Ordering => order_u64(a.0, b.0) }
+        if spans.len() > 1u64 {
+            for i in 1..spans.len() {
+                if spans[i - 1u64].1 > spans[i].0 {
+                    fail Error.Bad { detail: "clip ${spans[i].2} overlaps clip ${spans[i - 1u64].2} on track ${p.tracks[ti].id}" }
+                }
+            }
+        }
+    }
+
+    let oids: Vec<str> = []
+    let cam = p.scene.camera
+    if !cam.x.is_finite() || !cam.y.is_finite() || !cam.z.is_finite() || !cam.rx.is_finite() || !cam.ry.is_finite() {
+        fail Error.Bad { detail: "camera has a non-finite field" }
+    }
+    if !finite_in_range(cam.fov, 10.0, 120.0) {
+        fail Error.Bad { detail: "camera fov ${cam.fov} is outside 10..=120" }
+    }
+    for oi in 0..p.scene.objects.len() {
+        let oid = p.scene.objects[oi].id.clone()
+        let okind = p.scene.objects[oi].kind.clone()
+        oids.push(oid.clone())
+        if oid.trim().is_empty() {
+            fail Error.Bad { detail: "object ${oi} has an empty id" }
+        }
+        if !valid_object_kind(okind) {
+            fail Error.Bad { detail: "object ${oid} has unknown kind '${okind}'" }
+        }
+        let ox = p.scene.objects[oi].x
+        let oy = p.scene.objects[oi].y
+        let oz = p.scene.objects[oi].z
+        let orx = p.scene.objects[oi].rx
+        let ory = p.scene.objects[oi].ry
+        let orz = p.scene.objects[oi].rz
+        if !ox.is_finite() || !oy.is_finite() || !oz.is_finite() || !orx.is_finite() || !ory.is_finite() || !orz.is_finite() {
+            fail Error.Bad { detail: "object ${oid} has a non-finite rotation/position" }
+        }
+        let osx = p.scene.objects[oi].sx
+        let osy = p.scene.objects[oi].sy
+        let osz = p.scene.objects[oi].sz
+        if !finite_in_range(osx, 0.0, 1000.0) || !finite_in_range(osy, 0.0, 1000.0) || !finite_in_range(osz, 0.0, 1000.0) {
+            fail Error.Bad { detail: "object ${oid} has a scale outside 0..=1000" }
+        }
+        let oop = p.scene.objects[oi].opacity
+        if !finite_in_range(oop, 0.0, 1.0) {
+            fail Error.Bad { detail: "object ${oid} opacity ${oop} is outside 0..=1" }
+        }
+        if p.scene.objects[oi].dur_ms < 1u64 {
+            fail Error.Bad { detail: "object ${oid} has dur_ms 0" }
+        }
+        let ocolor = p.scene.objects[oi].color.clone()
+        if !valid_color(ocolor) {
+            fail Error.Bad { detail: "object ${oid} color '${ocolor}' is not #rrggbb" }
+        }
+        for k in 0..p.scene.objects[oi].keyframes.len() {
+            let kt = p.scene.objects[oi].keyframes[k].t_ms
+            if kt > p.scene.objects[oi].dur_ms {
+                fail Error.Bad { detail: "object ${oid} key ${k} at ${kt}ms is past object end ${p.scene.objects[oi].dur_ms}ms" }
+            }
+            let ksx = p.scene.objects[oi].keyframes[k].sx
+            let ksy = p.scene.objects[oi].keyframes[k].sy
+            let ksz = p.scene.objects[oi].keyframes[k].sz
+            let ok_scale = finite_in_range(ksx, 0.0, 1000.0) && finite_in_range(ksy, 0.0, 1000.0) && finite_in_range(ksz, 0.0, 1000.0)
+            if !ok_scale {
+                fail Error.Bad { detail: "object ${oid} key ${k} has a scale outside 0..=1000" }
+            }
+            let kx = p.scene.objects[oi].keyframes[k].x
+            let ky = p.scene.objects[oi].keyframes[k].y
+            let kz = p.scene.objects[oi].keyframes[k].z
+            let krx = p.scene.objects[oi].keyframes[k].rx
+            let kry = p.scene.objects[oi].keyframes[k].ry
+            let krz = p.scene.objects[oi].keyframes[k].rz
+            let ok_tr = kx.is_finite() && ky.is_finite() && kz.is_finite() && krx.is_finite() && kry.is_finite() && krz.is_finite()
+            if !ok_tr {
+                fail Error.Bad { detail: "object ${oid} key ${k} has a non-finite value" }
+            }
+        }
+    }
+    check_unique(mut oids, "object")?
+}
+
+/// Counts and computed fields for a validated project.
+pub fn info(p: Project) -> Summary {
+    let clips: u64 = 0
+    let end: u64 = 0
+    for ti in 0..p.tracks.len() {
+        clips += p.tracks[ti].clips.len()
+        for ci in 0..p.tracks[ti].clips.len() {
+            let stop = p.tracks[ti].clips[ci].start_ms + p.tracks[ti].clips[ci].dur_ms
+            let clipped = if stop > p.duration_ms { p.duration_ms } else { stop }
+            if clipped > end { end = clipped }
+        }
+    }
+    Summary {
+        name: p.name.clone()
+        fps: p.fps
+        width: p.width
+        height: p.height
+        duration_ms: p.duration_ms
+        total_frames: total_frames(p)
+        tracks: p.tracks.len()
+        clips: clips
+        objects: p.scene.objects.len()
+        content_end_ms: end
+    }
+}
+
+fn require_track(p: Project, id: str) -> u64 fails { Error } {
+    if id.is_empty() {
+        fail Error.Bad { detail: "op needs a track id" }
+    }
+    match find_track(p, id) {
+        .Some(i) => i
+        .None => fail Error.Bad { detail: "track not found: $id" }
+    }
+}
+
+fn require_clip(p: Project, id: str) -> (u64, u64) fails { Error } {
+    if id.is_empty() {
+        fail Error.Bad { detail: "op needs a clip id" }
+    }
+    match find_clip(p, id) {
+        .Some(found) => found
+        .None => fail Error.Bad { detail: "clip not found: $id" }
+    }
+}
+
+fn require_object(p: Project, id: str) -> u64 fails { Error } {
+    if id.is_empty() {
+        fail Error.Bad { detail: "op needs an object id" }
+    }
+    match find_object(p, id) {
+        .Some(i) => i
+        .None => fail Error.Bad { detail: "object not found: $id" }
+    }
+}
+
+fn upsert_clip_key(mut keys: Vec<ClipKey>, key: ClipKey) {
+    for i in 0..keys.len() {
+        if keys[i].t_ms == key.t_ms {
+            keys[i] = key.clone()
+            return
+        }
+    }
+    keys.push(key.clone())
+    keys.sort_by { (a, b) -> std.Ordering => order_u64(a.t_ms, b.t_ms) }
+}
+
+fn upsert_object_key(mut keys: Vec<ObjectKey>, key: ObjectKey) {
+    for i in 0..keys.len() {
+        if keys[i].t_ms == key.t_ms {
+            keys[i] = key.clone()
+            return
+        }
+    }
+    keys.push(key.clone())
+    keys.sort_by { (a, b) -> std.Ordering => order_u64(a.t_ms, b.t_ms) }
+}
+
+fn op_add_track(move p: Project, op: Op) -> Project fails { Error } {
+    let kind = if op.kind.is_empty() { "video" } else { op.kind.clone() }
+    if !valid_track_kind(kind) {
+        fail Error.Bad { detail: "add_track kind must be video or overlay (got '$kind')" }
+    }
+    let id = take_or_make_id(mut p, op.id.clone(), "t", "track")?
+    let name = if op.name.is_empty() {
+        if kind == "overlay" { "Overlay $id".clone() } else { "Video $id".clone() }
+    } else { op.name.clone() }
+    p.tracks.push(Track { id, name, kind, clips: [] })
+    p
+}
+
+fn op_remove_track(move p: Project, op: Op) -> Project fails { Error } {
+    let ti = require_track(p, op.track)?
+    let kept: Vec<Track> = []
+    for i in 0..p.tracks.len() {
+        if i != ti {
+            kept.push(p.tracks[i].clone())
+        }
+    }
+    p.tracks = kept
+    p
+}
+
+fn op_add_clip(move p: Project, op: Op) -> Project fails { Error } {
+    let ti = require_track(p, op.track)?
+    let track_kind = p.tracks[ti].kind.clone()
+    let kind = if op.kind.is_empty() { "color" } else { op.kind.clone() }
+    if !valid_clip_kind(kind) {
+        fail Error.Bad { detail: "add_clip kind must be color, image, video or text (got '$kind')" }
+    }
+    if !clip_fits_track(track_kind, kind) {
+        fail Error.Bad { detail: "clip kind '$kind' cannot live on $track_kind track ${op.track}" }
+    }
+    let id = take_or_make_id(mut p, op.id.clone(), "c", "clip")?
+    let dur = op.dur_ms ?? 3000u64
+    let default_color = if kind == "text" { "#ffffff" } else if kind == "color" { "#1e1b4b" } else { "#ffffff" }
+    let default_color2 = if kind == "color" { "#4c1d95" } else { "#000000" }
+    let color = op.color.clone() ?? default_color
+    let color2 = op.color2.clone() ?? default_color2
+    let clip = Clip {
+        id
+        kind
+        name: op.name.clone()
+        start_ms: op.at_ms
+        dur_ms: dur
+        trim_in_ms: op.trim_in_ms ?? 0u64
+        src: op.src.clone()
+        src_kind: op.src_kind.clone()
+        src_w: op.src_w ?? 0u64
+        src_h: op.src_h ?? 0u64
+        src_fps: op.src_fps ?? 0u64
+        src_frames: op.src_frames ?? 0u64
+        text: op.text.clone()
+        color
+        color2
+        x: op.x ?? 0.0
+        y: op.y ?? 0.0
+        scale: op.scale ?? 1.0
+        rotation: op.rotation ?? 0.0
+        opacity: op.opacity ?? 1.0
+        keyframes: []
+    }
+    p.tracks[ti].clips.push(clip)
+    ensure_fit(mut p, op.at_ms + dur)?
+    p
+}
+
+fn op_remove_clip(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, _) = require_clip(p, op.clip)?
+    let kept: Vec<Clip> = []
+    for ci in 0..p.tracks[ti].clips.len() {
+        if p.tracks[ti].clips[ci].id != op.clip {
+            kept.push(p.tracks[ti].clips[ci].clone())
+        }
+    }
+    p.tracks[ti].clips = kept
+    p
+}
+
+fn op_split_clip(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    let orig = p.tracks[ti].clips[ci].clone()
+    let at = op.at_ms
+    if at <= orig.start_ms || at >= orig.start_ms + orig.dur_ms {
+        fail Error.Bad { detail: "split at ${at}ms must fall strictly inside clip ${orig.id} (${orig.start_ms}..${orig.start_ms + orig.dur_ms}ms)" }
+    }
+    let offset = at - orig.start_ms
+    let pose = clip_pose_at(orig, offset)
+
+    let left = orig.clone()
+    let left_keys: Vec<ClipKey> = []
+    for k in 0..orig.keyframes.len() {
+        if orig.keyframes[k].t_ms <= offset {
+            left_keys.push(orig.keyframes[k].clone())
+        }
+    }
+    left.dur_ms = offset
+    left.keyframes = left_keys
+
+    let right_id = fresh_id(mut p, "c")
+    let right = orig.clone()
+    right.id = right_id
+    right.start_ms = at
+    right.dur_ms = orig.dur_ms - offset
+    if orig.kind == "video" {
+        right.trim_in_ms = orig.trim_in_ms + offset
+    }
+    right.x = pose.x
+    right.y = pose.y
+    right.scale = pose.scale
+    right.rotation = pose.rotation
+    right.opacity = pose.opacity
+    let right_keys: Vec<ClipKey> = []
+    for k in 0..orig.keyframes.len() {
+        if orig.keyframes[k].t_ms >= offset {
+            let key = orig.keyframes[k].clone()
+            let shifted = ClipKey {
+                t_ms: key.t_ms - offset
+                x: key.x
+                y: key.y
+                scale: key.scale
+                rotation: key.rotation
+                opacity: key.opacity
+            }
+            right_keys.push(shifted)
+        }
+    }
+    right.keyframes = right_keys
+
+    p.tracks[ti].clips[ci] = left
+    p.tracks[ti].clips.push(right)
+    p
+}
+
+fn op_move_clip(move p: Project, op: Op, new_track: bool) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    let clip = p.tracks[ti].clips[ci].clone()
+    let target_ti = ti
+    if new_track && !op.track.is_empty() {
+        target_ti = require_track(p, op.track)?
+        if !clip_fits_track(p.tracks[target_ti].kind, clip.kind) {
+            fail Error.Bad { detail: "clip ${clip.id} (${clip.kind}) cannot live on track ${op.track}" }
+        }
+    }
+    let moved = clip
+    moved.start_ms = op.at_ms
+    if op.trim_in_ms is .Some(trim) {
+        moved.trim_in_ms = trim
+    }
+    let dur = moved.dur_ms
+    let kept: Vec<Clip> = []
+    for i in 0..p.tracks[ti].clips.len() {
+        if p.tracks[ti].clips[i].id != op.clip {
+            kept.push(p.tracks[ti].clips[i].clone())
+        }
+    }
+    p.tracks[ti].clips = kept
+    p.tracks[target_ti].clips.push(moved)
+    ensure_fit(mut p, op.at_ms + dur)?
+    p
+}
+
+fn op_resize_clip(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    let dur = op.dur_ms ?? 0u64
+    if dur < 1u64 {
+        fail Error.Bad { detail: "resize_clip needs dur_ms >= 1" }
+    }
+    let start = p.tracks[ti].clips[ci].start_ms
+    p.tracks[ti].clips[ci].dur_ms = dur
+    let kept: Vec<ClipKey> = []
+    for k in 0..p.tracks[ti].clips[ci].keyframes.len() {
+        if p.tracks[ti].clips[ci].keyframes[k].t_ms <= dur {
+            kept.push(p.tracks[ti].clips[ci].keyframes[k].clone())
+        }
+    }
+    p.tracks[ti].clips[ci].keyframes = kept
+    ensure_fit(mut p, start + dur)?
+    p
+}
+
+fn op_set_text(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    if p.tracks[ti].clips[ci].kind != "text" {
+        fail Error.Bad { detail: "set_text needs a text clip (${op.clip})" }
+    }
+    p.tracks[ti].clips[ci].text = op.text.clone()
+    p
+}
+
+fn op_set_color(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    let col = op.color.clone()
+    if col is .Some(c) {
+        p.tracks[ti].clips[ci].color = c
+    }
+    let col2 = op.color2.clone()
+    if col2 is .Some(c2) {
+        p.tracks[ti].clips[ci].color2 = c2
+    }
+    p
+}
+
+fn op_set_clip_transform(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    if op.x is .Some(v) { p.tracks[ti].clips[ci].x = v }
+    if op.y is .Some(v) { p.tracks[ti].clips[ci].y = v }
+    if op.scale is .Some(v) { p.tracks[ti].clips[ci].scale = v }
+    if op.rotation is .Some(v) { p.tracks[ti].clips[ci].rotation = v }
+    if op.opacity is .Some(v) { p.tracks[ti].clips[ci].opacity = v }
+    p
+}
+
+fn op_key_clip(move p: Project, op: Op) -> Project fails { Error } {
+    let (ti, ci) = require_clip(p, op.clip)?
+    let start = p.tracks[ti].clips[ci].start_ms
+    let dur = p.tracks[ti].clips[ci].dur_ms
+    if op.at_ms < start || op.at_ms > start + dur {
+        fail Error.Bad { detail: "key_clip at ${op.at_ms}ms is outside clip ${op.clip} (${start}..${start + dur}ms)" }
+    }
+    let rel = op.at_ms - start
+    let pose = clip_pose_at(p.tracks[ti].clips[ci], rel)
+    let key = ClipKey {
+        t_ms: rel
+        x: op.x ?? pose.x
+        y: op.y ?? pose.y
+        scale: op.scale ?? pose.scale
+        rotation: op.rotation ?? pose.rotation
+        opacity: op.opacity ?? pose.opacity
+    }
+    let keys = p.tracks[ti].clips[ci].keyframes.clone()
+    upsert_clip_key(mut keys, key)
+    p.tracks[ti].clips[ci].keyframes = keys
+    p
+}
+
+fn op_set_project(move p: Project, op: Op) -> Project fails { Error } {
+    if !op.name.is_empty() {
+        p.name = op.name.clone()
+    }
+    if op.fps is .Some(v) { p.fps = v }
+    if op.width is .Some(v) { p.width = v }
+    if op.height is .Some(v) { p.height = v }
+    if op.duration_ms is .Some(v) { p.duration_ms = v }
+    let bg = op.background.clone()
+    if bg is .Some(v) { p.background = v }
+    let bg2 = op.background2.clone()
+    if bg2 is .Some(v) { p.background2 = v }
+    p
+}
+
+fn op_add_object(move p: Project, op: Op) -> Project fails { Error } {
+    let kind = if op.kind.is_empty() { "box" } else { op.kind.clone() }
+    if !valid_object_kind(kind) {
+        fail Error.Bad { detail: "add_object kind must be box or plane (got '$kind')" }
+    }
+    let id = take_or_make_id(mut p, op.id.clone(), "o", "object")?
+    let name = if op.name.is_empty() { "Object $id".clone() } else { op.name.clone() }
+    let col = op.color.clone() ?? "#e85d75"
+    let obj = SceneObject {
+        id
+        kind
+        name
+        x: op.x ?? 0.0
+        y: op.y ?? 0.0
+        z: op.z ?? 0.0
+        rx: op.rx ?? 0.0
+        ry: op.ry ?? 0.0
+        rz: op.rz ?? 0.0
+        sx: op.sx ?? 1.0
+        sy: op.sy ?? 1.0
+        sz: op.sz ?? 1.0
+        color: col
+        opacity: op.opacity ?? 1.0
+        start_ms: op.at_ms
+        dur_ms: op.dur_ms ?? 3_600_000u64
+        keyframes: []
+    }
+    p.scene.objects.push(obj)
+    p
+}
+
+fn op_remove_object(move p: Project, op: Op) -> Project fails { Error } {
+    let _ = require_object(p, op.object)?
+    let kept: Vec<SceneObject> = []
+    for i in 0..p.scene.objects.len() {
+        if p.scene.objects[i].id != op.object {
+            kept.push(p.scene.objects[i].clone())
+        }
+    }
+    p.scene.objects = kept
+    p
+}
+
+fn op_set_object(move p: Project, op: Op) -> Project fails { Error } {
+    let oi = require_object(p, op.object)?
+    let o = p.scene.objects[oi].clone()
+    if op.x is .Some(v) { o.x = v }
+    if op.y is .Some(v) { o.y = v }
+    if op.z is .Some(v) { o.z = v }
+    if op.rx is .Some(v) { o.rx = v }
+    if op.ry is .Some(v) { o.ry = v }
+    if op.rz is .Some(v) { o.rz = v }
+    if op.sx is .Some(v) { o.sx = v }
+    if op.sy is .Some(v) { o.sy = v }
+    if op.sz is .Some(v) { o.sz = v }
+    if op.opacity is .Some(v) { o.opacity = v }
+    let col = op.color.clone()
+    if col is .Some(v) { o.color = v }
+    if !op.name.is_empty() { o.name = op.name.clone() }
+    if op.start_ms is .Some(v) { o.start_ms = v }
+    if op.dur_ms is .Some(v) { o.dur_ms = v }
+    p.scene.objects[oi] = o
+    p
+}
+
+fn op_key_object(move p: Project, op: Op) -> Project fails { Error } {
+    let oi = require_object(p, op.object)?
+    let start = p.scene.objects[oi].start_ms
+    let dur = p.scene.objects[oi].dur_ms
+    if op.at_ms < start || op.at_ms > start + dur {
+        fail Error.Bad { detail: "key_object at ${op.at_ms}ms is outside object ${op.object} (${start}..${start + dur}ms)" }
+    }
+    let rel = op.at_ms - start
+    let pose = object_pose_at(p.scene.objects[oi], rel)
+    let key = ObjectKey {
+        t_ms: rel
+        x: op.x ?? pose.x
+        y: op.y ?? pose.y
+        z: op.z ?? pose.z
+        rx: op.rx ?? pose.rx
+        ry: op.ry ?? pose.ry
+        rz: op.rz ?? pose.rz
+        sx: op.sx ?? pose.sx
+        sy: op.sy ?? pose.sy
+        sz: op.sz ?? pose.sz
+    }
+    let keys = p.scene.objects[oi].keyframes.clone()
+    upsert_object_key(mut keys, key)
+    p.scene.objects[oi].keyframes = keys
+    p
+}
+
+fn op_set_camera(move p: Project, op: Op) -> Project fails { Error } {
+    let cam = p.scene.camera.clone()
+    if op.x is .Some(v) { cam.x = v }
+    if op.y is .Some(v) { cam.y = v }
+    if op.z is .Some(v) { cam.z = v }
+    if op.rx is .Some(v) { cam.rx = v }
+    if op.ry is .Some(v) { cam.ry = v }
+    if op.fov is .Some(v) { cam.fov = v }
+    p.scene.camera = cam
+    p
+}
+
+fn op_remove_key(move p: Project, op: Op) -> Project fails { Error } {
+    if !op.clip.is_empty() {
+        let (ti, ci) = require_clip(p, op.clip)?
+        let start = p.tracks[ti].clips[ci].start_ms
+        if op.at_ms < start {
+            return p
+        }
+        let rel = op.at_ms - start
+        let kept: Vec<ClipKey> = []
+        for k in 0..p.tracks[ti].clips[ci].keyframes.len() {
+            if p.tracks[ti].clips[ci].keyframes[k].t_ms != rel {
+                kept.push(p.tracks[ti].clips[ci].keyframes[k].clone())
+            }
+        }
+        p.tracks[ti].clips[ci].keyframes = kept
+        return p
+    }
+    if !op.object.is_empty() {
+        let oi = require_object(p, op.object)?
+        let start = p.scene.objects[oi].start_ms
+        if op.at_ms < start {
+            return p
+        }
+        let rel = op.at_ms - start
+        let kept: Vec<ObjectKey> = []
+        for k in 0..p.scene.objects[oi].keyframes.len() {
+            if p.scene.objects[oi].keyframes[k].t_ms != rel {
+                kept.push(p.scene.objects[oi].keyframes[k].clone())
+            }
+        }
+        p.scene.objects[oi].keyframes = kept
+        return p
+    }
+    fail Error.Bad { detail: "remove_key needs a clip or object id" }
+}
+
+fn op_clear_keys(move p: Project, op: Op) -> Project fails { Error } {
+    if !op.clip.is_empty() {
+        let (ti, ci) = require_clip(p, op.clip)?
+        p.tracks[ti].clips[ci].keyframes = []
+        return p
+    }
+    if !op.object.is_empty() {
+        let oi = require_object(p, op.object)?
+        p.scene.objects[oi].keyframes = []
+        return p
+    }
+    fail Error.Bad { detail: "clear_keys needs a clip or object id" }
+}
+
+/// Apply one edit op to an owned project. See the README and AI director prompt
+/// for the op vocabulary.
+pub fn apply_op(move p: Project, op: Op) -> Project fails { Error } {
+    match op.op {
+        "add_track" => op_add_track(move p, op)?
+        "remove_track" => op_remove_track(move p, op)?
+        "add_clip" => op_add_clip(move p, op)?
+        "remove_clip" => op_remove_clip(move p, op)?
+        "split_clip" => op_split_clip(move p, op)?
+        "move_clip" => op_move_clip(move p, op, true)?
+        "set_clip_start" => op_move_clip(move p, op, false)?
+        "resize_clip" => op_resize_clip(move p, op)?
+        "set_text" => op_set_text(move p, op)?
+        "set_color" => op_set_color(move p, op)?
+        "set_clip_transform" => op_set_clip_transform(move p, op)?
+        "key_clip" => op_key_clip(move p, op)?
+        "set_project" => op_set_project(move p, op)?
+        "add_object" => op_add_object(move p, op)?
+        "remove_object" => op_remove_object(move p, op)?
+        "set_object" => op_set_object(move p, op)?
+        "key_object" => op_key_object(move p, op)?
+        "set_camera" => op_set_camera(move p, op)?
+        "remove_key" => op_remove_key(move p, op)?
+        "clear_keys" => op_clear_keys(move p, op)?
+        _ => fail Error.Bad { detail: "unknown op '${op.op}'" }
+    }
+}
+
+/// Apply every op in order, then validate. Fails without returning a project.
+pub fn apply_ops(move p: Project, ops: Vec<Op>) -> Project fails { Error } {
+    for op in ops {
+        p = apply_op(move p, op)?
+    }
+    validate(p)?
+    p
+}

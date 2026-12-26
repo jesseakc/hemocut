@@ -1,0 +1,3 @@
+{
+  "allow": ["unmarked_copy", "large_copy_struct", "unused_fails", "needless_clone"]
+}

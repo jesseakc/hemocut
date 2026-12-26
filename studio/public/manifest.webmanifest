@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Hemocut — AI video + 3D editor",
+  "short_name": "Hemocut",
+  "description": "Mobile-first AI video and 3D editor. Blood engine compositing, OpenCode Go Director.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07070b",
+  "theme_color": "#0b0a10",
+  "categories": ["video", "graphics", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

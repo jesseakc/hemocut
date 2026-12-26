@@ -1,0 +1,13 @@
+# Runtime data: projects, media proxies, exports, and the server-side secret config.
+data/
+bin/
+node_modules/
+
+# Local tooling
+.DS_Store
+*.log
+*.ppm
+*.tmp
+__pycache__/
+.venv/
+/tmp/

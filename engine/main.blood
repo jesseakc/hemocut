@@ -1,0 +1,177 @@
+/// `hemocut-engine`: the Blood engine CLI.
+///
+///   apply         stdin `{project, ops}` -> stdout project JSON
+///   info          stdin project -> stdout summary JSON
+///   template      stdout the starter project JSON
+///   render        `render W H TIME_MS MEDIA_ROOT` stdin project -> stdout binary PPM
+///   render-seq    `render-seq W H FPS START COUNT MEDIA_ROOT` stdin project -> stdout concatenated PPM frames
+///   version       stdout version line
+namespace hemocut
+
+pub const ENGINE_VERSION: str = "0.1.0"
+
+@derive(std.Show)
+pub enum CliError {
+    Msg { detail: str }
+}
+
+fn read_stdin_str() -> str needs { std.sys.Stdio } fails { CliError } {
+    let bytes = try { std.sys.Stdio.read_all_bytes(std.u64.MAX)? } catch {
+        std.sys.IoError { .. } => fail CliError.Msg { detail: "failed to read stdin" }
+    }
+    let text = try { bytes.to_str()? } catch {
+        std.Malformed { .. } => fail CliError.Msg { detail: "stdin is not valid UTF-8" }
+    }
+    text
+}
+
+fn write_str(s: str) needs { std.sys.Stdio } fails { CliError } {
+    try { std.sys.Stdio.write_out(s)? } catch {
+        std.sys.IoError { .. } => fail CliError.Msg { detail: "failed to write stdout" }
+    }
+}
+
+fn write_bytes(b: [u8]) needs { std.sys.Stdio } fails { CliError } {
+    try { std.sys.Stdio.write_out(b)? } catch {
+        std.sys.IoError { .. } => fail CliError.Msg { detail: "failed to write stdout" }
+    }
+}
+
+fn decode_project(text: str) -> Project fails { CliError } {
+    try { std.json.decode<Project>(text)? } catch {
+        e => fail CliError.Msg { detail: "invalid project JSON: ${e}" }
+    }
+}
+
+fn parse_u64_arg(s: str, name: str) -> u64 fails { CliError } {
+    try { std.num.parse_u64(s)? } catch {
+        _ => fail CliError.Msg { detail: "${name} must be a non-negative integer (got '$s')" }
+    }
+}
+
+fn cmd_apply() -> u8 needs { std.sys.Stdio } fails { CliError } {
+    let text = read_stdin_str()?
+    let req = try { std.json.decode<ApplyRequest>(text)? } catch {
+        e => fail CliError.Msg { detail: "invalid apply request JSON: ${e}" }
+    }
+    let .Some(project) = req.project else {
+        fail CliError.Msg { detail: "apply request needs a project" }
+    }
+    let result = try { apply_ops(move project, req.ops)? } catch {
+        Error.Bad { detail } => fail CliError.Msg { detail }
+        Error.Media { detail } => fail CliError.Msg { detail }
+    }
+    write_str("${std.json.encode(result)}\n")?
+    0
+}
+
+fn cmd_info() -> u8 needs { std.sys.Stdio } fails { CliError } {
+    let text = read_stdin_str()?
+    let project = decode_project(text)?
+    try { validate(project)? } catch {
+        Error.Bad { detail } => fail CliError.Msg { detail }
+        Error.Media { detail } => fail CliError.Msg { detail }
+    }
+    write_str("${std.json.encode(info(project))}\n")?
+    0
+}
+
+fn cmd_template() -> u8 needs { std.sys.Stdio } fails { CliError } {
+    let p = demo()
+    try { validate(p)? } catch {
+        Error.Bad { detail } => fail CliError.Msg { detail: "template invalid: ${detail}" }
+        Error.Media { detail } => fail CliError.Msg { detail: "template invalid: ${detail}" }
+    }
+    write_str("${std.json.encode(p)}\n")?
+    0
+}
+
+fn write_frame(project: Project, w: u64, h: u64, t_ms: u64, root: str) needs { std.sys.Stdio, std.sys.Fs } fails { CliError } {
+    let rgba = try { render_rgba(project, w, h, t_ms, root)? } catch {
+        Error.Bad { detail } => fail CliError.Msg { detail }
+        Error.Media { detail } => fail CliError.Msg { detail }
+    }
+    write_str(ppm_header(w, h))?
+    let rgb = rgba_to_rgb(rgba)
+    write_bytes(rgb.view_of())?
+}
+
+fn cmd_render(args: Vec<str>, seq: bool) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { CliError } {
+    // args: [W, H, (FPS), START, COUNT, MEDIA_ROOT] depending on `seq`
+    let text = read_stdin_str()?
+    let project = decode_project(text)?
+    try { validate(project)? } catch {
+        Error.Bad { detail } => fail CliError.Msg { detail }
+        Error.Media { detail } => fail CliError.Msg { detail }
+    }
+    if !seq {
+        if args.len() < 5u64 {
+            fail CliError.Msg { detail: "usage: render W H TIME_MS MEDIA_ROOT" }
+        }
+        let w = parse_u64_arg(args[1], "W")?
+        let h = parse_u64_arg(args[2], "H")?
+        let t = parse_u64_arg(args[3], "TIME_MS")?
+        let root = args[4].clone()
+        write_frame(project, w, h, t, root)?
+        0
+    } else {
+        if args.len() < 7u64 {
+            fail CliError.Msg { detail: "usage: render-seq W H FPS START COUNT MEDIA_ROOT" }
+        }
+        let w = parse_u64_arg(args[1], "W")?
+        let h = parse_u64_arg(args[2], "H")?
+        let fps = parse_u64_arg(args[3], "FPS")?
+        let start = parse_u64_arg(args[4], "START")?
+        let count = parse_u64_arg(args[5], "COUNT")?
+        let root = args[6].clone()
+        if fps < 1u64 {
+            fail CliError.Msg { detail: "FPS must be at least 1" }
+        }
+        for i in 0..count {
+            let frame = start + i
+            let t_ms = (frame * 1000u64) / fps
+            write_frame(project, w, h, t_ms, root)?
+        }
+        0
+    }
+}
+
+fn usage() -> str {
+    "hemocut-engine ${ENGINE_VERSION}\n\nusage:\n  hemocut-engine apply        < request.json\n  hemocut-engine info         < project.json\n  hemocut-engine template\n  hemocut-engine render W H TIME_MS MEDIA_ROOT < project.json\n  hemocut-engine render-seq W H FPS START COUNT MEDIA_ROOT < project.json\n  hemocut-engine version\n"
+}
+
+fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { CliError } {
+    let cmd = if args.len() > 0u64 { args[0].clone() } else { "help" }
+    if cmd == "apply" {
+        cmd_apply()?
+    } else if cmd == "info" {
+        cmd_info()?
+    } else if cmd == "template" {
+        cmd_template()?
+    } else if cmd == "render" {
+        cmd_render(args, false)?
+    } else if cmd == "render-seq" {
+        cmd_render(args, true)?
+    } else if cmd == "version" {
+        write_str("hemocut-engine ${ENGINE_VERSION}\n")?
+        0
+    } else if cmd == "help" || cmd == "--help" || cmd == "-h" {
+        write_str(usage())?
+        0
+    } else {
+        fail CliError.Msg { detail: "unknown command '$cmd'\n\n${usage()}" }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let code = try { dispatch(args)? } catch {
+            CliError.Msg { detail } => {
+                std.sys.Stdio.eprintln("hemocut-engine: ${detail}")
+                1u8
+            }
+        }
+        code
+    }
+}

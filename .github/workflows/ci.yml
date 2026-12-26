@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (Blood)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang 16+
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+      - name: Install Blood
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh -o /tmp/install-blood.sh
+          sh /tmp/install-blood.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Pin compiler 0.0.23
+        working-directory: engine
+        run: |
+          blood toolchain install 0.0.23
+          blood toolchain use 0.0.23
+          blood --version
+      - name: Test
+        working-directory: engine
+        run: blood test
+      - name: Check and lint
+        working-directory: engine
+        run: |
+          blood check
+          blood lint
+      - name: Build
+        working-directory: engine
+        run: blood build hemocut.main -o ../bin/hemocut-engine
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hemocut-engine-linux-x86_64
+          path: bin/hemocut-engine
+          if-no-files-found: error
+
+  studio:
+    name: Studio (Node)
+    needs: engine
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: hemocut-engine-linux-x86_64
+          path: bin
+      - name: Check engine binary
+        run: |
+          chmod +x bin/hemocut-engine
+          ./bin/hemocut-engine version
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Syntax check
+        run: |
+          node --check studio/server.mjs
+          for f in studio/lib/*.mjs studio/public/js/*.js; do node --check "$f"; done
+      - name: Tests
+        working-directory: studio
+        run: npm test
