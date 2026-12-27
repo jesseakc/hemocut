@@ -7,9 +7,9 @@ cards, screenshot plates and 3D objects are composited in Blood.
 
 | Drop | File | Hook | Best slot |
 | --- | --- | --- | --- |
-| 1 | `factory/out/shorts/short-01-content-factory.mp4` | `CONTENT` → `FACTORY` → `3 POSTS A DAY` over the mobile stage; `ZOOM. KEYFRAME. CUT.`; then a clay blob is pressed and molded into a clay **H** mark; flying 3D cubes throughout; end card `SHARE THE REPO`. | Morning (8–10 am) |
+| 1 | `factory/out/shorts/short-01-content-factory.mp4` | Real potter hands on the wheel full-bleed: `YOUR CONTENT` → `10 MINUTE EDIT` → `CALLOUTS + 3D` / `READY TO POST IN 10 MINUTES`; `ZOOM. KEYFRAME. CUT.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `SHARE THE REPO`. | Morning (8–10 am) |
 | 2 | `factory/out/shorts/short-02-media-favorites.mp4` | `MEDIA FAVORITES` → `STAR IT.` over the real favorites panel; `FILTER IT.` + `KEEP THE BEST.`; end card `SHARE THE REPO`. | Midday (12–2 pm) |
-| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | `ANDROID` → `EDIT BAY` over the Android Director phone; `MAKE IT MOVE.`; clay blob pressed into a clay **H** mark + flying cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
+| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | Real potter showing a glazed vase full-bleed: `ANDROID` → `EDIT BAY` → `10-MINUTE EDIT` / `BLOOD + OPENCODE + 3D`; `MAKE IT MOVE.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
 
 Each short also ships a poster at `factory/out/shorts/<name>-poster.png`
 (10.6 s, end card with the repo URL). Landscape companion:
@@ -60,8 +60,8 @@ each day so the quote-post/share cadence doesn't look copy-pasted.
 Keep each caption under 280 characters; attach the vertical MP4 directly.
 
 **Drop 1 — Content Factory**
-- **A1:** `Your content factory, in your pocket. 3 posts a day. Short form video. Every frame rendered in Blood. 🎬 github.com/jesseakc/hemocut`
-- **B1:** `Zoom. Keyframe. Cut. One timeline, endless short-form drops — built on the Blood engine.`
+- **A1:** `Real footage in. Full edit out in 10 minutes — callouts, 3D assets, keyframes, all on one timeline. Built in Blood. 🎬 github.com/jesseakc/hemocut`
+- **B1:** `Zoom. Keyframe. Cut. AI adds the callouts + 3D assets; you tap Apply. A full 10-minute edit on one timeline.`
 - **C1:** `Post 3x a day without a timeline headache. Hemocut is the open-source content factory for your phone.`
 
 **Drop 2 — Media Favorites**
@@ -70,11 +70,11 @@ Keep each caption under 280 characters; attach the vertical MP4 directly.
 - **C2:** `Filter in one tap. Favorites only. No scrolling through last week's uploads.`
 
 **Drop 3 — Android Edit Bay**
-- **A3:** `The Android video editor built on Blood + OpenCode. AI Director plans the cut; you tap Apply.`
+- **A3:** `The Android video editor built on Blood + OpenCode. Drop your footage, tap Apply, get a 10-minute edit with callouts + 3D assets.`
 - **B3:** `Prompt > Plan > Apply. Blood does the rest. Make it move — from your phone.`
 - **C3:** `Android edit bay. 3D stage. 4K60 export. Open source. github.com/jesseakc/hemocut`
 
-**Alt text (for all three):** `Vertical 12-second Hemocut promo: neon stage, real app screenshots on a phone, glowing 3D cubes and orbiting keys, bold pixel titles, and an end card with github.com/jesseakc/hemocut.`
+**Alt text (for all three):** `Vertical 12-second Hemocut promo: real pottery footage with hands on the wheel or a potter holding a vase, neon 3D stage, glowing cubes flying in and out, a clay H pressed into shape, bold pixel titles, and an end card with github.com/jesseakc/hemocut.`
 
 **Hashtags (2 max):** `#opensource #BloodLang` or `#buildinpublic #videoediting`
 

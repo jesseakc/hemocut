@@ -3,9 +3,10 @@
 A Blood-native promo video factory for Hemocut. It turns dropped-in screenshots
 into complete 40-second trailers and 12-second vertical short-form drops —
 `promo` ("CUT THE NIGHT"), `android` ("ANDROID EDIT BAY", Blood + OpenCode +
-Media Favorites), `content` ("CONTENT FACTORY": UI zoom interactions with a 3D
-cursor, click bursts, timeline keyframe diamonds, a 3D stage and "3 posts a
-day" copy) and `short1|short2|short3` (12 s vertical 1080×1920 drops):
+Media Favorites), `content` ("CONTENT FACTORY": real human pottery footage
+staged in Blood, UI zoom interactions with a 3D cursor, click bursts, timeline
+keyframe diamonds, callout overlays, clay molding and "10-minute edit / 3
+posts a day" copy) and `short1|short2|short3` (12 s vertical 1080×1920 drops):
 
 - **Blood factory** (`bin/hemocut-factory`, package `factory/`):
   - composites screenshots into rounded desktop cards and phone mockups on
@@ -44,6 +45,13 @@ The 3x/day posting calendar and caption bank live in [`SHORTS.md`](SHORTS.md).
 The Content Factory trailer and two vertical shorts include flying 3D objects
 over the screenshots plus a clay blob molded into a chunky clay H under press
 plates (`fly` / `clay_press_objects` in `content.blood`, reused by `shorts.blood`).
+
+Real human footage lives in `factory/footage/real/` (muted vertical shortcut
+clips; see its README). `build.sh --promo content` extracts raw 504×896 frames
+and `make_real_stage_sequence` (`media.blood`) composites them into 1920×1080
+stage-card sequences in Blood; `build-shorts.sh` extracts 810×1440 raw frames
+straight into the short's media root for full-bleed footage. Engine projects
+reference these with `video_clip_sized` (`kit.blood`); ffmpeg is codec I/O only.
 
 ## Requirements
 

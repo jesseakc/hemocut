@@ -2,9 +2,9 @@
 # Hemocut short-form drops — the "post 3x a day" starter pack.
 #
 # Builds three 12 s vertical (1080x1920, 30 fps, 120 BPM) videos in Blood:
-#   short-01-content-factory.mp4   Content Factory hook (3 posts a day)
+#   short-01-content-factory.mp4   real potter footage -> 10-minute edit + clay H
 #   short-02-media-favorites.mp4   Media Favorites (star it / filter it)
-#   short-03-android-edit-bay.mp4  Android Edit Bay (Blood + OpenCode)
+#   short-03-android-edit-bay.mp4  real potter footage -> Android Edit Bay + clay H
 #
 # Usage:
 #   bash factory/build-shorts.sh [--rebuild]
@@ -79,11 +79,29 @@ render_shot() {
     echo "  rendered $id ($frames frames)"
 }
 
+extract_vertical() {
+    local name="$1" frames="$2" outdir="$3"
+    local src="$ROOT/factory/footage/real/$name.mp4"
+    [ -f "$src" ] || { echo "error: missing real footage $src" >&2; exit 1; }
+    mkdir -p "$outdir"
+    rm -f "$outdir"/*.rgba
+    "$FFMPEG" -hide_banner -loglevel error -y -i "$src" \
+        -vf "fps=24,scale=810:1440" -frames:v "$frames" -f rawvideo -pix_fmt rgba - \
+        | split -b $((810 * 1440 * 4)) -d -a 5 --additional-suffix=.rgba - "$outdir/"
+}
+
 build_one() {
     local variant="$1" slug="$2"
     local dir="$BUILD_ROOT/$slug"
     mkdir -p "$dir" "$dir/renders"
     echo "==> Short $variant: $slug"
+    if [ "$variant" = "1" ]; then
+        echo "  extracting real potter wheel footage (vertical)"
+        extract_vertical real_wheel 96 "$dir/media/real_wheel"
+    elif [ "$variant" = "3" ]; then
+        echo "  extracting real potter footage (vertical)"
+        extract_vertical real_man 96 "$dir/media/real_man"
+    fi
     "$ROOT/bin/hemocut-factory" build --promo "short$variant" \
         --out "$dir" --assets "$ROOT/docs/assets" --footage "$ROOT/factory/footage"
 

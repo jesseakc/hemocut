@@ -116,6 +116,24 @@ command -v "$FFMPEG" >/dev/null 2>&1 || { echo "error: ffmpeg not found (set FFM
 
 mkdir -p "$BUILD_DIR" "$OUT_DIR" "$BUILD_DIR/renders"
 
+if [ "$PROMO" = "content" ]; then
+    echo "==> Extracting real human footage raw frames (ffmpeg codec I/O)"
+    raw="$BUILD_DIR/rawfootage"
+    mkdir -p "$raw"
+    for spec in "real_man 96" "real_wheel 144"; do
+        name="${spec%% *}"
+        frames="${spec##* }"
+        src="$ROOT/factory/footage/real/$name.mp4"
+        [ -f "$src" ] || { echo "error: missing real footage $src" >&2; exit 1; }
+        out="$raw/$name"
+        mkdir -p "$out"
+        rm -f "$out"/*.rgba
+        "$FFMPEG" -hide_banner -loglevel error -y -i "$src" \
+            -vf "fps=24,scale=504:896" -frames:v "$frames" -f rawvideo -pix_fmt rgba - \
+            | split -b $((504 * 896 * 4)) -d -a 5 --additional-suffix=.rgba - "$out/"
+    done
+fi
+
 echo "==> Generating footage, shot projects, and soundtrack in Blood"
 "$ROOT/bin/hemocut-factory" build \
     --promo "$PROMO" \

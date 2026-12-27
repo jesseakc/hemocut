@@ -195,3 +195,22 @@ pub fn image_clip_sized(
         src_w, src_h, src_fps: 1, src_frames: 1, keyframes,
     }
 }
+
+/// Video clip (frame sequence media src) with explicit dimensions and fps.
+pub fn video_clip_sized(
+    id: str,
+    name: str,
+    start_ms: u64,
+    dur_ms: u64,
+    src: str,
+    src_w: u64,
+    src_h: u64,
+    src_fps: u64,
+    src_frames: u64,
+    move keyframes: Vec<ClipKey>,
+) -> Clip {
+    Clip {
+        id: id.clone(), kind: "video", name: name.clone(), start_ms, dur_ms, src: src.clone(), src_kind: "video",
+        src_w, src_h, src_fps, src_frames, keyframes,
+    }
+}

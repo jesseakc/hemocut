@@ -358,52 +358,50 @@ fn stage_names() -> Vec<str> {
 // Shots (cuts on bar lines: 0, 4, 8, 14, 20, 26, 30, 34, 40 s)
 // ---------------------------------------------------------------------------
 
-/// 0-4 s: content-factory hook — three 3D post slabs pop on the beat.
+/// 0-4 s: real human footage hook — the potter on a 3D stage with flying
+/// 3D objects and a fast "YOUR FOOTAGE -> YOUR STORY -> 10 MINUTE EDIT" pitch.
 fn shot_factory_hook() -> Project {
     let dur = 4000u64
-    let cam = Camera { x: 0.0, y: 1.25, z: 6.2, rx: -9.0, ry: 8.0, fov: 50.0 }
+    let cam = straight_cam()
     let objs: Vec<SceneObject> = []
-    objs.push(plane("floor", "Grid floor", "#101428", 0.94, -1.55, -1.2, 34.0, 34.0))
-    objs.push(plane("runway", "Crimson runway", "#3b0b19", 0.90, -1.52, 0.2, 1.9, 18.0))
-    for i in 0..10u64 {
-        let x = (i.to_f64() - 4.5) * 0.94
-        let z = -2.8 - 0.2 * (i % 3u64).to_f64()
-        let h = 1.05 + 0.5 * ((i * 7u64 + 3u64) % 5u64).to_f64()
-        let c = if i % 4u64 == 0u64 { "#ff2e51" } else if i % 4u64 == 1u64 { "#57e6ff" } else if i % 4u64 == 2u64 { "#ffb547" } else { "#8b6cff" }
-        objs.push(pillar("fpillar_$i", x, z, h, c, 90u64 + i * 42u64, dur, 0.30))
-    }
-    // Three vertical post slabs = 3 posts a day.
-    let p0 = post_phone("post0", "#241a3d", "#ff2e51", "#f4f1ec", -1.50, 0.35, -0.35, 90u64, 0.0, dur)
-    for o in move p0 { objs.push(o) }
-    let p1 = post_phone("post1", "#162a44", "#57e6ff", "#f4f1ec", 0.0, 0.52, 0.45, 590u64, 1.3, dur)
-    for o in move p1 { objs.push(o) }
-    let p2 = post_phone("post2", "#3a2a18", "#ffb547", "#f4f1ec", 1.50, 0.35, -0.35, 1090u64, 2.4, dur)
-    for o in move p2 { objs.push(o) }
-    let colors = stage_colors()
-    let names = stage_names()
-    add_orbit_ring(mut objs, "forbit", colors, names, 8u64, dur, 20u64, 0.0, 0.38, -0.25, 3.35, 0.4, 0.30, 0.32, 1.3, 1.0)
+    let cc = corner_cubes(dur, "#57e6ff", "#ffb547", 0.36)
+    for o in move cc { objs.push(o) }
+    objs.push(fly(cam, "fly_h1", 300u64, 560u64, "#57e6ff", 140.0, 140.0, 140.0, 2120.0, 220.0, -200.0, 780.0, -80.0, 1.25, 1.4))
+    objs.push(fly(cam, "fly_h2", 1350u64, 560u64, "#ffb547", 115.0, 115.0, 32.0, -200.0, 160.0, 2120.0, 860.0, 80.0, 1.36, -1.6))
+    objs.push(fly(cam, "fly_h3", 2500u64, 520u64, "#ff2e51", 95.0, 95.0, 95.0, 2120.0, 900.0, -200.0, 240.0, -70.0, 1.15, 1.5))
+    objs.push(fly(cam, "fly_h4", 3050u64, 500u64, "#6ee7a8", 90.0, 90.0, 90.0, -200.0, 880.0, 2120.0, 320.0, 70.0, 1.22, -1.5))
     let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
     for o in move w { objs.push(o) }
 
     let bg_keys: Vec<ClipKey> = [
-        kc(0u64, 8.0, 2.0, 1.03, 0.5, 1.0),
-        kc(4000u64, -8.0, -2.0, 1.08, -0.5, 1.0),
+        kc(0u64, -10.0, 0.0, 1.02, 0.0, 1.0),
+        kc(4000u64, 10.0, 0.0, 1.02, 0.0, 1.0),
     ]
-    // Flying 3D objects sweep over the stage between the post pops.
-    objs.push(fly(cam, "fly_h1", 460u64, 560u64, "#57e6ff", 130.0, 130.0, 130.0, -200.0, 760.0, 2120.0, 180.0, -80.0, 1.25, 1.4))
-    objs.push(fly(cam, "fly_h2", 1500u64, 560u64, "#ffb547", 105.0, 105.0, 30.0, 2120.0, 800.0, -200.0, 160.0, 80.0, 1.38, -1.6))
-    objs.push(fly(cam, "fly_h3", 2550u64, 520u64, "#ff2e51", 76.0, 76.0, 76.0, -200.0, 250.0, 2120.0, 830.0, -70.0, 1.12, 1.5))
+    let real_keys: Vec<ClipKey> = [
+        kc(0u64, 44.0, 16.0, 1.09, 1.2, 1.0),
+        kc(900u64, 8.0, 0.0, 1.02, -0.6, 1.0),
+        kc(1800u64, -14.0, -6.0, 1.05, 0.8, 1.0),
+        kc(2900u64, 10.0, 4.0, 1.01, -0.5, 1.0),
+        kc(3700u64, 0.0, 0.0, 1.03, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.06, 0.0, 1.0),
+    ]
     let tracks: Vec<Track> = [
         video_track("t_bg", "Backdrop", [image_clip("c_bg", "Android backdrop", 0u64, dur, "backdrop_android", bg_keys)]),
-        video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80), flash_clip("flash1", 2050u64, 220u64, "#ffb547", "#ff2e51", 0.46)]),
-        overlay_track("t_w1", "Word CONTENT", [text_clip("c_w1", "CONTENT", 0u64, 1080u64, "CONTENT", "#57e6ff", 0.0, -40.0, 5.6, slam_keys(1080u64, 0.0, -40.0, 5.6, 8.2))]),
-        overlay_track("t_w2", "Word FACTORY", [text_clip("c_w2", "FACTORY", 1040u64, 1100u64, "FACTORY", "#f4f1ec", 0.0, -40.0, 6.0, slam_keys(1100u64, 0.0, -40.0, 6.0, 8.6))]),
-        overlay_track("t_w3", "Word 3 posts a day", [text_clip("c_w3", "3 POSTS A DAY", 2100u64, 1900u64, "3 POSTS A DAY", "#ffb547", 0.0, -50.0, 3.9, slam_keys(1900u64, 0.0, -50.0, 3.9, 5.6))]),
-        overlay_track("t_sub", "Sub", [text_clip("c_sub", "Short form video", 2320u64, 1650u64, "SHORT FORM VIDEO // EVERY DAY", "#6ee7a8", 0.0, 290.0, 1.55, kinetic_keys(1650u64, 0.0, 290.0, 1.55, 0.0, 360.0, 1.2))]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "Content factory", 170u64, 3700u64, "HEMOCUT // CONTENT FACTORY", "#57e6ff", 0.0, -478.0, 1.25, fade_keys(3700u64, 3700u64, 0.0, -478.0, 1.25, 200u64, 200u64, 1.1))]),
+        video_track("t_real", "Real potter footage", [video_clip_sized("c_real", "Real potter on stage", 0u64, dur, "real_stage_man", 1920u64, 1080u64, 24u64, 96u64, real_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80),
+            flash_clip("flash1", 1980u64, 220u64, "#ffb547", "#ff2e51", 0.46),
+        ]),
+        overlay_track("t_w1", "Word YOUR FOOTAGE", [text_clip("c_w1", "YOUR FOOTAGE", 0u64, 1120u64, "YOUR FOOTAGE", "#57e6ff", -330.0, -120.0, 3.3, slam_keys(1120u64, -330.0, -120.0, 3.3, 4.8))]),
+        overlay_track("t_w2", "Word YOUR STORY", [text_clip("c_w2", "YOUR STORY", 1030u64, 1080u64, "YOUR STORY", "#f4f1ec", -330.0, -120.0, 3.3, slam_keys(1080u64, -330.0, -120.0, 3.3, 4.8))]),
+        overlay_track("t_w3", "10 MINUTE", [text_clip("c_w3", "10 MINUTE", 2030u64, 1900u64, "10 MINUTE", "#ffb547", -330.0, -170.0, 3.0, slam_keys(1900u64, -330.0, -170.0, 3.0, 4.4))]),
+        overlay_track("t_w4", "EDIT.", [text_clip("c_w4", "EDIT.", 2200u64, 1700u64, "EDIT.", "#f4f1ec", -330.0, 10.0, 4.6, kinetic_keys(1700u64, -330.0, 10.0, 4.6, -330.0, 100.0, 1.6))]),
+        overlay_track("t_sub", "From your content", [text_clip("c_sub", "From your content", 2500u64, 1380u64, "FROM YOUR CONTENT", "#6ee7a8", -330.0, 120.0, 1.6, kinetic_keys(1380u64, -330.0, 120.0, 1.6, -330.0, 190.0, 1.2))]),
+        overlay_track("t_kick", "Callouts included", [text_clip("c_kick", "Callouts 3D included", 2750u64, 1120u64, "CALLOUTS + 3D ASSETS INCLUDED", "#ffb547", -330.0, 185.0, 1.15, fade_keys(1120u64, 1120u64, -330.0, 185.0, 1.15, 160u64, 160u64, 1.0))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real footage", 140u64, 3550u64, "REAL FOOTAGE // REAL STORY // HEMOCUT", "#57e6ff", 0.0, -478.0, 1.25, fade_keys(3550u64, 3550u64, 0.0, -478.0, 1.25, 200u64, 200u64, 1.1))]),
     ]
     Project {
-        name: "01 Hook - Content Factory", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        name: "01 Hook - Real Footage 10 Minute Edit", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
         background: "#04070e", background2: "#120c22", tracks,
         scene: Scene { camera: cam, objects: objs },
     }
@@ -480,34 +478,30 @@ fn shot_stage_hero() -> Project {
     }
 }
 
-/// 8-14 s: intuitive timeline + keyframe interaction, then live 3D preview.
+/// 8-14 s: timeline deep-dive (zoom, 3D cursor clicks, keyframes) then the
+/// live 3D preview with an auto-placed callout + spinning 3D assets.
 fn shot_timeline_interaction() -> Project {
     let dur = 6000u64
     let cam = straight_cam()
     let objs: Vec<SceneObject> = []
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
-    let wm0 = wipe_objects(cam, 2700u64, 300u64, "wipe_mid_in", 0u64)
+    let wm0 = wipe_objects(cam, 3100u64, 300u64, "wipe_mid_in", 0u64)
     for o in move wm0 { objs.push(o) }
-    let wm1 = wipe_objects(cam, 3000u64, 300u64, "wipe_mid_out", 1u64)
+    let wm1 = wipe_objects(cam, 3400u64, 300u64, "wipe_mid_out", 1u64)
     for o in move wm1 { objs.push(o) }
     let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
     for o in move w1 { objs.push(o) }
 
-    // Part A — zoom into the timeline, cursor clicks, keyframe diamonds pop.
+    // Part A (0-3400 ms) — zoom into the timeline; cursor taps 4 keyframes.
     let keys_a: Vec<ClipKey> = [
         zoom_key(0u64, 720.0, 450.0, 1.0),
         zoom_key(320u64, 720.0, 450.0, 1.0),
         zoom_key(940u64, 440.0, 720.0, 2.35),
-        zoom_key(2900u64, 440.0, 720.0, 2.35),
+        zoom_key(3300u64, 440.0, 720.0, 2.35),
     ]
-    let clip_a = image_clip("c_ui_stage", "Hemocut UI stage zoom", 0u64, 3000u64, "ui_stage", keys_a)
+    let clip_a = image_clip("c_ui_stage", "Hemocut UI stage zoom", 0u64, 3400u64, "ui_stage", keys_a)
 
-    // Screen targets at focus (440, 720) scale 2.35 (factor 2.82):
-    //   Titles clip point  (300, 731) -> (565, 571)
-    //   existing diamond   (252, 731) -> (430, 571)
-    //   new diamond spot   (190, 731) -> (255, 571)
-    //   Captions diamond   (447, 683) -> (980, 436)
     let cursor_a: Vec<CursorPose> = []
     cursor_a.push(cp(0u64, 1080.0, 840.0, 1.0))
     cursor_a.push(cp(320u64, 1080.0, 840.0, 1.0))
@@ -520,9 +514,11 @@ fn shot_timeline_interaction() -> Project {
     cursor_a.push(cp(2050u64, 255.0, 566.0, 1.0))
     cursor_a.push(cp(2200u64, 255.0, 566.0, 0.84))
     cursor_a.push(cp(2330u64, 255.0, 566.0, 1.0))
-    cursor_a.push(cp(2700u64, 700.0, 566.0, 1.0))
-    cursor_a.push(cp(2990u64, 760.0, 540.0, 1.0))
-    let cur_a = cursor_objects(cam, "cur_a", 0u64, 3000u64, cursor_a)
+    cursor_a.push(cp(2620u64, 864.0, 436.0, 1.0))
+    cursor_a.push(cp(2800u64, 864.0, 436.0, 0.84))
+    cursor_a.push(cp(2930u64, 864.0, 436.0, 1.0))
+    cursor_a.push(cp(3300u64, 800.0, 540.0, 1.0))
+    let cur_a = cursor_objects(cam, "cur_a", 0u64, 3400u64, cursor_a)
     for o in move cur_a { objs.push(o) }
     let ck_a0 = click_effects(cam, "click_a0", 1050u64, 565.0, 571.0)
     for o in move ck_a0 { objs.push(o) }
@@ -530,64 +526,67 @@ fn shot_timeline_interaction() -> Project {
     for o in move ck_a1 { objs.push(o) }
     let ck_a2 = click_effects(cam, "click_a2", 2200u64, 255.0, 571.0)
     for o in move ck_a2 { objs.push(o) }
-    objs.push(key_marker(cam, "kf0", 980u64, 1500u64, 565.0, 571.0, "#ffb547", 0.026))
-    objs.push(key_marker(cam, "kf1", 1580u64, 1150u64, 430.0, 571.0, "#57e6ff", 0.026))
-    objs.push(key_marker(cam, "kf2", 2130u64, 850u64, 255.0, 571.0, "#ffb547", 0.026))
-    objs.push(key_marker(cam, "kf3", 2420u64, 560u64, 980.0, 436.0, "#6ee7a8", 0.024))
-    objs.push(key_marker(cam, "kf4", 2520u64, 430u64, 864.0, 436.0, "#57e6ff", 0.022))
+    let ck_a3 = click_effects(cam, "click_a3", 2800u64, 864.0, 436.0)
+    for o in move ck_a3 { objs.push(o) }
+    objs.push(key_marker(cam, "kf0", 980u64, 1200u64, 565.0, 571.0, "#ffb547", 0.026))
+    objs.push(key_marker(cam, "kf1", 1580u64, 800u64, 430.0, 571.0, "#57e6ff", 0.026))
+    objs.push(key_marker(cam, "kf2", 2130u64, 1250u64, 255.0, 571.0, "#ffb547", 0.026))
+    objs.push(key_marker(cam, "kf3", 2420u64, 900u64, 980.0, 436.0, "#6ee7a8", 0.024))
+    objs.push(key_marker(cam, "kf4", 2700u64, 680u64, 864.0, 436.0, "#57e6ff", 0.024))
 
-    // Part B — zoom into the 3D Scene preview and bring the stage to life.
+    // Part B (3400-6000 ms) — live 3D preview + auto-added callout.
     let keys_b: Vec<ClipKey> = [
         zoom_key(0u64, 720.0, 450.0, 1.0),
-        zoom_key(160u64, 720.0, 450.0, 1.0),
-        zoom_key(760u64, 450.0, 270.0, 1.9),
-        zoom_key(2900u64, 450.0, 270.0, 1.9),
+        zoom_key(150u64, 720.0, 450.0, 1.0),
+        zoom_key(700u64, 450.0, 270.0, 1.9),
+        zoom_key(2500u64, 450.0, 270.0, 1.9),
     ]
-    let clip_b = image_clip("c_ui_scene", "3D Scene preview zoom", 3000u64, 3000u64, "ui_scene", keys_b)
+    let clip_b = image_clip("c_ui_scene", "3D Scene preview zoom", 3400u64, 2600u64, "ui_scene", keys_b)
 
-    let h_objs = h_mark_objects(3000u64, 30u64, 16.0, -26.0, 8.0, 0.05, 1.02, 0.8)
-    add_at(mut objs, move h_objs, 3000u64)
+    let h_objs = h_mark_objects(2600u64, 28u64, 16.0, -26.0, 8.0, 0.05, 1.02, 0.8)
+    add_at(mut objs, move h_objs, 3400u64)
     let ring_src: Vec<SceneObject> = []
     let colors = stage_colors()
     let names = stage_names()
-    add_orbit_ring(mut ring_src, "pring", colors, names, 8u64, 3000u64, 24u64, 0.0, 0.30, -0.25, 2.75, 0.3, 0.26, 0.34, 1.3, 1.0)
-    add_at(mut objs, move ring_src, 3000u64)
+    add_orbit_ring(mut ring_src, "pring", colors, names, 8u64, 2600u64, 22u64, 0.0, 0.30, -0.25, 2.75, 0.3, 0.26, 0.34, 1.3, 1.0)
+    add_at(mut objs, move ring_src, 3400u64)
 
     let cursor_b: Vec<CursorPose> = []
     cursor_b.push(cp(0u64, 1300.0, 690.0, 1.0))
-    cursor_b.push(cp(180u64, 1300.0, 690.0, 1.0))
-    cursor_b.push(cp(800u64, 568.0, 1010.0, 1.0))
-    cursor_b.push(cp(950u64, 568.0, 1010.0, 0.84))
-    cursor_b.push(cp(1080u64, 568.0, 1010.0, 1.0))
-    cursor_b.push(cp(1900u64, 568.0, 1010.0, 1.0))
-    cursor_b.push(cp(2700u64, 1300.0, 820.0, 1.0))
-    let cur_b = cursor_objects(cam, "cur_b", 3000u64, 3000u64, cursor_b)
+    cursor_b.push(cp(150u64, 1300.0, 690.0, 1.0))
+    cursor_b.push(cp(650u64, 568.0, 1010.0, 1.0))
+    cursor_b.push(cp(800u64, 568.0, 1010.0, 0.84))
+    cursor_b.push(cp(930u64, 568.0, 1010.0, 1.0))
+    cursor_b.push(cp(1700u64, 568.0, 1010.0, 1.0))
+    cursor_b.push(cp(2400u64, 1300.0, 820.0, 1.0))
+    let cur_b = cursor_objects(cam, "cur_b", 3400u64, 2600u64, cursor_b)
     for o in move cur_b { objs.push(o) }
-    let ck_b = click_effects(cam, "click_b", 3950u64, 568.0, 1010.0)
+    let ck_b = click_effects(cam, "click_b", 4200u64, 568.0, 1010.0)
     for o in move ck_b { objs.push(o) }
 
     // 3D objects flying in and out over the zoomed UI.
     objs.push(fly(cam, "fly_t1", 220u64, 680u64, "#57e6ff", 150.0, 150.0, 150.0, 2120.0, 190.0, -200.0, 400.0, -80.0, 1.22, 1.3))
-    objs.push(fly(cam, "fly_t2", 1200u64, 620u64, "#ffb547", 120.0, 120.0, 34.0, -200.0, 910.0, 2120.0, 760.0, 80.0, 1.12, -1.5))
-    objs.push(fly(cam, "fly_t3", 2300u64, 600u64, "#8b6cff", 110.0, 110.0, 110.0, 2120.0, 900.0, -200.0, 150.0, -60.0, 1.18, 1.4))
-    objs.push(fly(cam, "fly_t4", 3260u64, 620u64, "#6ee7a8", 120.0, 120.0, 120.0, -200.0, 390.0, 2120.0, 520.0, 90.0, 1.20, -1.3))
-    objs.push(fly(cam, "fly_t5", 4340u64, 560u64, "#ff2e51", 240.0, 68.0, 68.0, 2120.0, 140.0, -200.0, 900.0, -70.0, 1.15, 1.1))
-    objs.push(fly(cam, "fly_t6", 5120u64, 520u64, "#57e6ff", 130.0, 130.0, 32.0, -200.0, 960.0, 2120.0, 200.0, 80.0, 1.28, -1.6))
+    objs.push(fly(cam, "fly_t2", 1200u64, 600u64, "#ffb547", 120.0, 120.0, 34.0, -200.0, 910.0, 2120.0, 760.0, 80.0, 1.12, -1.5))
+    objs.push(fly(cam, "fly_t3", 2400u64, 580u64, "#8b6cff", 110.0, 110.0, 110.0, 2120.0, 900.0, -200.0, 150.0, -60.0, 1.18, 1.4))
+    objs.push(fly(cam, "fly_t4", 3550u64, 600u64, "#6ee7a8", 120.0, 120.0, 120.0, -200.0, 390.0, 2120.0, 520.0, 90.0, 1.20, -1.3))
+    objs.push(fly(cam, "fly_t5", 4450u64, 540u64, "#ff2e51", 240.0, 68.0, 68.0, 2120.0, 140.0, -200.0, 900.0, -70.0, 1.15, 1.1))
+    objs.push(fly(cam, "fly_t6", 5150u64, 500u64, "#57e6ff", 130.0, 130.0, 32.0, -200.0, 960.0, 2120.0, 200.0, 80.0, 1.28, -1.6))
     let tracks: Vec<Track> = [
         video_track("t_ui", "UI zooms", [clip_a, clip_b]),
         video_track("t_flash", "Flashes", [
             flash_clip("flash_a", 140u64, 240u64, "#f4f1ec", "#57e6ff", 0.50),
-            flash_clip("flash_b", 2940u64, 220u64, "#f4f1ec", "#ffb547", 0.52),
-            flash_clip("flash_c", 3760u64, 200u64, "#ffb547", "#ff2e51", 0.36),
+            flash_clip("flash_b", 3340u64, 220u64, "#f4f1ec", "#ffb547", 0.52),
+            flash_clip("flash_c", 4650u64, 180u64, "#ffb547", "#ff2e51", 0.32),
         ]),
-        overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "Intuitive timeline", 120u64, 2750u64, "INTUITIVE TIMELINE // TAP. DRAG. DONE.", "#ffb547", 0.0, -500.0, 1.2, fade_keys(2750u64, 2750u64, 0.0, -500.0, 1.2, 180u64, 180u64, 1.05))]),
-        overlay_track("t_a_title", "Part A title", [text_clip("c_a_title", "KEYFRAME IT.", 250u64, 2600u64, "KEYFRAME IT.", "#f4f1ec", 0.0, -408.0, 3.4, kinetic_keys(2600u64, 0.0, -408.0, 3.4, 0.0, -500.0, 1.35))]),
-        overlay_track("t_a_sub", "Part A sub", [text_clip("c_a_sub", "Every tap lands", 720u64, 2100u64, "EVERY TAP LANDS ON THE BEAT", "#57e6ff", 0.0, 470.0, 1.4, fade_keys(2100u64, 2100u64, 0.0, 470.0, 1.4, 180u64, 180u64, 1.15))]),
-        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "Live 3D preview", 3320u64, 2380u64, "3D SCENE // LIVE PREVIEW", "#6ee7a8", 0.0, -500.0, 1.25, kinetic_keys(2380u64, 0.0, -500.0, 1.25, 0.0, -580.0, 1.05))]),
-        overlay_track("t_b_title", "Part B title", [text_clip("c_b_title", "WATCH IT MOVE.", 3500u64, 2200u64, "WATCH IT MOVE.", "#f4f1ec", 0.0, 472.0, 2.8, kinetic_keys(2200u64, 0.0, 472.0, 2.8, 0.0, 560.0, 1.35))]),
+        overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "Intuitive timeline", 120u64, 3150u64, "INTUITIVE TIMELINE // TAP. DRAG. DONE.", "#ffb547", 0.0, -500.0, 1.2, fade_keys(3150u64, 3150u64, 0.0, -500.0, 1.2, 180u64, 180u64, 1.05))]),
+        overlay_track("t_a_title", "Part A title", [text_clip("c_a_title", "KEYFRAME IT.", 250u64, 2980u64, "KEYFRAME IT.", "#f4f1ec", 0.0, -408.0, 3.4, kinetic_keys(2980u64, 0.0, -408.0, 3.4, 0.0, -500.0, 1.35))]),
+        overlay_track("t_a_sub", "Part A sub", [text_clip("c_a_sub", "Every tap lands", 720u64, 2440u64, "EVERY TAP LANDS ON THE BEAT", "#57e6ff", 0.0, 470.0, 1.4, fade_keys(2440u64, 2440u64, 0.0, 470.0, 1.4, 180u64, 180u64, 1.15))]),
+        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "Callouts 3D auto", 3520u64, 2130u64, "AUTO-LAID // CALLOUTS + 3D ASSETS", "#6ee7a8", 0.0, -500.0, 1.2, kinetic_keys(2130u64, 0.0, -500.0, 1.2, 0.0, -580.0, 1.05))]),
+        overlay_track("t_b_callout", "Preview callout", [text_clip("c_b_call", "Callout fresh wheel", 3900u64, 1680u64, "[ CALLOUT: FRESH FROM THE WHEEL ]", "#ffb547", 0.0, -320.0, 1.2, kinetic_keys(1680u64, 0.0, -320.0, 1.2, 0.0, -380.0, 0.95))]),
+        overlay_track("t_b_title", "Part B title", [text_clip("c_b_title", "WATCH IT MOVE.", 3600u64, 2050u64, "WATCH IT MOVE.", "#f4f1ec", 0.0, 472.0, 2.8, kinetic_keys(2050u64, 0.0, 472.0, 2.8, 0.0, 560.0, 1.35))]),
     ]
     Project {
-        name: "03 Keyframe It - Live Preview", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        name: "03 Keyframe It - Timeline and Callouts", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
         background: "#05070d", background2: "#141021", tracks,
         scene: Scene { camera: cam, objects: objs },
     }
@@ -653,8 +652,11 @@ fn shot_director_interaction() -> Project {
         overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "AI director", 140u64, 2700u64, "AI DIRECTOR // OPENCODE GO", "#ffb547", 0.0, -500.0, 1.25, fade_keys(2700u64, 2700u64, 0.0, -500.0, 1.25, 180u64, 180u64, 1.05))]),
         overlay_track("t_a_title", "Part A title", [text_clip("c_a_title", "TAP APPLY.", 260u64, 2540u64, "TAP APPLY.", "#f4f1ec", 0.0, 470.0, 3.1, kinetic_keys(2540u64, 0.0, 470.0, 3.1, 0.0, 560.0, 1.35))]),
         overlay_track("t_a_sub", "Part A sub", [text_clip("c_a_sub", "Prompt plan apply", 620u64, 2150u64, "PROMPT > PLAN > APPLY", "#57e6ff", 0.0, 410.0, 1.5, fade_keys(2150u64, 2150u64, 0.0, 410.0, 1.5, 180u64, 180u64, 1.2))]),
-        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "Applied by Blood", 3320u64, 2350u64, "APPLIED // 4 EDITS // 0 CORRUPTION", "#6ee7a8", 0.0, -500.0, 1.3, kinetic_keys(2350u64, 0.0, -500.0, 1.3, 0.0, -580.0, 1.05))]),
-        overlay_track("t_b_title", "Part B title", [text_clip("c_b_title", "BLOOD DOES THE REST.", 3220u64, 2480u64, "BLOOD DOES THE REST.", "#ffb547", 0.0, 470.0, 2.4, kinetic_keys(2480u64, 0.0, 470.0, 2.4, 0.0, 560.0, 1.3))]),
+        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "Applied by Blood", 3220u64, 2400u64, "APPLIED // 4 EDITS // 0 CORRUPTION", "#6ee7a8", 0.0, -500.0, 1.3, kinetic_keys(2400u64, 0.0, -500.0, 1.3, 0.0, -580.0, 1.05))]),
+        overlay_track("t_b_title", "Part B title", [text_clip("c_b_title", "10-MINUTE EDIT.", 3220u64, 2480u64, "10-MINUTE EDIT.", "#ffb547", 0.0, 470.0, 2.8, kinetic_keys(2480u64, 0.0, 470.0,2.8, 0.0, 560.0, 1.3))]),
+        overlay_track("t_b_sub", "Part B sub", [text_clip("c_b_sub", "Callouts 3D auto added", 3380u64, 2240u64, "CALLOUTS + 3D ASSETS // AUTO-ADDED", "#57e6ff", 0.0, 404.0, 1.2, fade_keys(2240u64, 2240u64, 0.0, 404.0, 1.2, 180u64, 180u64, 1.0))]),
+        overlay_track("t_b_call1", "Callout preview", [text_clip("c_b_call1", "Callout fresh clay", 3650u64, 1950u64, "[ CALLOUT: FRESH CLAY ]", "#ffb547", -250.0, -320.0, 1.2, kinetic_keys(1950u64, -250.0, -320.0, 1.2, -250.0, -390.0, 0.95))]),
+        overlay_track("t_b_call2", "Callout 3D asset", [text_clip("c_b_call2", "Callout 3D asset", 4080u64, 1550u64, "[ 3D ASSET: CLAY H ]", "#57e6ff", -250.0, -240.0, 1.25, kinetic_keys(1550u64, -250.0, -240.0, 1.25, -250.0, -310.0, 1.0))]),
     ]
     Project {
         name: "04 OpenCode Director - Tap Apply", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
@@ -663,67 +665,61 @@ fn shot_director_interaction() -> Project {
     }
 }
 
-/// 20-26 s: Media Favorites — star it, then filter to favorites in one tap.
-fn shot_favorites_interaction() -> Project {
+/// 20-26 s: real human footage (hands on the wheel) on a 3D stage, callout
+/// overlays and 3D objects flying in/out — "AI adds callouts + 3D assets".
+fn shot_real_footage() -> Project {
     let dur = 6000u64
     let cam = straight_cam()
     let objs: Vec<SceneObject> = []
+    let cc = corner_cubes(dur, "#ffb547", "#6ee7a8", 0.36)
+    for o in move cc { objs.push(o) }
+    add_sparkle(mut objs, dur)
+    objs.push(fly(cam, "fly_r1", 260u64, 560u64, "#57e6ff", 140.0, 140.0, 140.0, 2120.0, 240.0, -200.0, 820.0, -80.0, 1.24, 1.4))
+    objs.push(fly(cam, "fly_r2", 1150u64, 560u64, "#ffb547", 115.0, 115.0, 32.0, -200.0, 160.0, 2120.0, 900.0, 80.0, 1.34, -1.5))
+    objs.push(fly(cam, "fly_r3", 2100u64, 540u64, "#8b6cff", 105.0, 105.0, 105.0, 2120.0, 890.0, -200.0, 200.0, -60.0, 1.20, 1.4))
+    objs.push(fly(cam, "fly_r4", 3250u64, 540u64, "#6ee7a8", 110.0, 110.0, 110.0, -200.0, 260.0, 2120.0, 880.0, 70.0, 1.22, 1.5))
+    objs.push(fly(cam, "fly_r5", 4300u64, 520u64, "#ff2e51", 220.0, 64.0, 64.0, 2120.0, 160.0, -200.0, 880.0, 70.0, 1.15, -1.1))
+    objs.push(fly(cam, "fly_r6", 5120u64, 500u64, "#57e6ff", 100.0, 100.0, 30.0, -200.0, 920.0, 2120.0, 220.0, 70.0, 1.28, -1.6))
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
     let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
     for o in move w1 { objs.push(o) }
 
-    let keys_a: Vec<ClipKey> = [
-        zoom_key(0u64, 720.0, 450.0, 1.0),
-        zoom_key(240u64, 720.0, 450.0, 1.0),
-        zoom_key(800u64, 1210.0, 500.0, 1.95),
-        zoom_key(2150u64, 1210.0, 500.0, 1.95),
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, -12.0, 0.0, 1.02, 0.0, 1.0),
+        kc(6000u64, 12.0, 0.0, 1.02, 0.0, 1.0),
     ]
-    let clip_a = image_clip("c_ui_fav_all", "Favorites all zoom", 0u64, 2200u64, "ui_favorites_all", keys_a)
-    let keys_b: Vec<ClipKey> = [
-        zoom_key(0u64, 1210.0, 500.0, 1.95),
-        zoom_key(3750u64, 1210.0, 500.0, 1.95),
+    let real_keys: Vec<ClipKey> = [
+        kc(0u64, 40.0, 14.0, 1.09, 1.4, 1.0),
+        kc(900u64, 6.0, 0.0, 1.01, -0.6, 1.0),
+        kc(1900u64, -14.0, -6.0, 1.05, 0.8, 1.0),
+        kc(2900u64, 0.0, 0.0, 1.01, 0.0, 1.0),
+        kc(3300u64, -12.0, -4.0, 1.06, 0.9, 1.0),
+        kc(4600u64, 10.0, 6.0, 1.02, -0.7, 1.0),
+        kc(5700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+        kc(6000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
     ]
-    let clip_b = image_clip("c_ui_fav_filter", "Favorites filter", 2200u64, 3800u64, "ui_favorites_filter", keys_b)
-
-    let cursor_a: Vec<CursorPose> = []
-    cursor_a.push(cp(0u64, 1000.0, 780.0, 1.0))
-    cursor_a.push(cp(240u64, 1000.0, 780.0, 1.0))
-    cursor_a.push(cp(820u64, 784.0, 124.0, 1.0))
-    cursor_a.push(cp(960u64, 784.0, 124.0, 0.84))
-    cursor_a.push(cp(1100u64, 784.0, 124.0, 1.0))
-    cursor_a.push(cp(1650u64, 909.0, 300.0, 1.0))
-    cursor_a.push(cp(2150u64, 940.0, 360.0, 1.0))
-    let cur_a = cursor_objects(cam, "cur_fav", 0u64, 2200u64, cursor_a)
-    for o in move cur_a { objs.push(o) }
-    let ck = click_effects(cam, "click_fav", 960u64, 784.0, 124.0)
-    for o in move ck { objs.push(o) }
-
-    // Sparkles popping over the three starred cards in the Favorites view.
-    objs.push(key_marker(cam, "fav_kf0", 2320u64, 900u64, 909.0, 257.0, "#ffb547", 0.028))
-    objs.push(key_marker(cam, "fav_kf1", 2500u64, 900u64, 1386.0, 257.0, "#ffb547", 0.028))
-    objs.push(key_marker(cam, "fav_kf2", 2680u64, 900u64, 909.0, 725.0, "#ffb547", 0.028))
-
-    // Flying 3D objects over the Media Favorites UI.
-    objs.push(fly(cam, "fly_f1", 200u64, 600u64, "#6ee7a8", 140.0, 140.0, 140.0, 2120.0, 200.0, -200.0, 420.0, -80.0, 1.22, 1.4))
-    objs.push(fly(cam, "fly_f2", 1120u64, 580u64, "#57e6ff", 110.0, 110.0, 32.0, 2120.0, 900.0, -200.0, 780.0, 80.0, 1.18, -1.5))
-    objs.push(fly(cam, "fly_f3", 2340u64, 560u64, "#ffb547", 110.0, 110.0, 110.0, -200.0, 160.0, 2120.0, 260.0, -70.0, 1.26, 1.4))
-    objs.push(fly(cam, "fly_f4", 3300u64, 560u64, "#8b6cff", 220.0, 64.0, 64.0, 2120.0, 130.0, -200.0, 900.0, 70.0, 1.15, -1.1))
-    objs.push(fly(cam, "fly_f5", 4380u64, 540u64, "#57e6ff", 120.0, 120.0, 120.0, -200.0, 880.0, 2120.0, 250.0, -60.0, 1.24, 1.5))
-    objs.push(fly(cam, "fly_f6", 5120u64, 500u64, "#ff2e51", 100.0, 100.0, 30.0, 2120.0, 820.0, -200.0, 180.0, 70.0, 1.32, -1.6))
     let tracks: Vec<Track> = [
-        video_track("t_ui", "Favorites UI", [clip_a, clip_b]),
+        video_track("t_bg", "Amber backdrop", [image_clip("c_bg", "Amber backdrop", 0u64, dur, "backdrop_amber", bg_keys)]),
+        video_track("t_real", "Real wheel footage", [video_clip_sized("c_real_wheel", "Real potter wheel on stage", 0u64, dur, "real_stage_wheel", 1920u64, 1080u64, 24u64, 144u64, real_keys)]),
         video_track("t_flash", "Flashes", [
-            flash_clip("flash_a", 140u64, 240u64, "#6ee7a8", "#57e6ff", 0.52),
-            flash_clip("flash_b", 2140u64, 220u64, "#f4f1ec", "#ffb547", 0.56),
+            flash_clip("flash_a", 140u64, 240u64, "#ffb547", "#ff2e51", 0.52),
+            flash_clip("flash_b", 2980u64, 220u64, "#f4f1ec", "#ffb547", 0.52),
         ]),
-        overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "Media favorites", 140u64, 1900u64, "MEDIA FAVORITES // NEW", "#6ee7a8", 0.0, -500.0, 1.25, fade_keys(1900u64, 1900u64, 0.0, -500.0, 1.25, 180u64, 180u64, 1.05))]),
-        overlay_track("t_a_title", "Part A title", [text_clip("c_a_title", "STAR IT.", 240u64, 1850u64, "STAR IT.", "#ffb547", 0.0, 486.0, 3.0, kinetic_keys(1850u64, 0.0, 486.0, 3.0, 0.0, 560.0, 1.3))]),
-        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "Favorites filter", 2320u64, 3350u64, "ONE TAP // FAVORITES ONLY", "#57e6ff", 0.0, -500.0, 1.25, fade_keys(3350u64, 3350u64, 0.0, -500.0, 1.25, 180u64, 180u64, 1.05))]),
-        overlay_track("t_b_title", "Part B title", [text_clip("c_b_title", "FILTER IT.", 2340u64, 3250u64, "FILTER IT.", "#f4f1ec", 0.0, 486.0, 2.9, kinetic_keys(3250u64, 0.0, 486.0, 2.9, 0.0, 560.0, 1.3))]),
+        overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "Your content", 140u64, 2750u64, "YOUR CONTENT // 10-MINUTE EDIT", "#57e6ff", 0.0, -478.0, 1.22, fade_keys(2750u64, 2750u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
+        overlay_track("t_a_big", "Real footage", [text_clip("c_a_big", "REAL FOOTAGE.", 120u64, 1900u64, "REAL\nFOOTAGE.", "#f4f1ec", -330.0, -50.0, 3.4, slam_keys(1900u64, -330.0, -50.0, 3.4, 4.8))]),
+        overlay_track("t_a_sub", "Real hands", [text_clip("c_a_sub", "Real hands", 650u64, 1500u64, "REAL HANDS. REAL CLAY.", "#ffb547", -330.0, 170.0, 1.4, kinetic_keys(1500u64, -330.0, 170.0, 1.4, -330.0, 250.0, 1.1))]),
+        overlay_track("t_a_call1", "Callout hand thrown", [text_clip("c_a_call1", "Callout hand thrown", 720u64, 1850u64, "[ HAND-THROWN ]", "#ffb547", 440.0, -210.0, 1.3, kinetic_keys(1850u64, 440.0, -210.0, 1.3, 440.0, -140.0, 0.95))]),
+        overlay_track("t_a_call2", "Callout small batch", [text_clip("c_a_call2", "Callout small batch", 1020u64, 1500u64, "[ SMALL BATCH ]", "#57e6ff", 440.0, -130.0, 1.3, kinetic_keys(1500u64, 440.0, -130.0, 1.3, 440.0, -60.0, 0.95))]),
+        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "AI adds", 3250u64, 2500u64, "AI ADDS // CALLOUTS + 3D ASSETS", "#ffb547", 0.0, -478.0, 1.22, fade_keys(2500u64, 2500u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
+        overlay_track("t_b_big1", "AI adds", [text_clip("c_b_big1", "AI ADDS", 3180u64, 1250u64, "AI ADDS", "#57e6ff", -330.0, -170.0, 3.4, slam_keys(1250u64, -330.0, -170.0, 3.4, 4.8))]),
+        overlay_track("t_b_big2", "Callouts 3D", [text_clip("c_b_big2", "CALLOUTS + 3D.", 3950u64, 1700u64, "CALLOUTS + 3D.", "#f4f1ec", -330.0, -20.0, 2.6, kinetic_keys(1700u64, -330.0, -20.0, 2.6, -330.0, 70.0, 1.3))]),
+        overlay_track("t_b_sub", "Ready to post", [text_clip("c_b_sub", "Ready to post", 4150u64, 1500u64, "READY TO POST IN 10 MINUTES", "#6ee7a8", -330.0, 170.0, 1.35, fade_keys(1500u64, 1500u64, -330.0, 170.0, 1.35, 160u64, 160u64, 1.1))]),
+        overlay_track("t_b_call1", "Callout wheel thrown", [text_clip("c_b_call1", "Callout wheel thrown", 3600u64, 2000u64, "[ WHEEL THROWN ]", "#ffb547", 440.0, -210.0, 1.3, kinetic_keys(2000u64, 440.0, -210.0, 1.3, 440.0, -140.0, 0.95))]),
+        overlay_track("t_b_call2", "Callout 3D asset", [text_clip("c_b_call2", "Callout 3D asset", 4050u64, 1650u64, "[ 3D ASSET: CLAY H ]", "#57e6ff", 440.0, -130.0, 1.3, kinetic_keys(1650u64, 440.0, -130.0, 1.3, 440.0, -60.0, 0.95))]),
     ]
     Project {
-        name: "05 Media Favorites - Star It Filter It", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        name: "05 Real Footage - Callouts and 3D Assets", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
         background: "#09060a", background2: "#1c1208", tracks,
         scene: Scene { camera: cam, objects: objs },
     }
@@ -890,7 +886,7 @@ fn shot_factory_end() -> Project {
         ]),
         overlay_track("t_title", "Title", [text_clip("c_brand", "HEMOCUT", 180u64, 5600u64, "HEMOCUT", "#f4f1ec", 0.0, -350.0, 6.4, slam_keys(5600u64, 0.0, -350.0, 6.4, 9.0))]),
         overlay_track("t_tag", "Tagline", [text_clip("c_end_tag", "Content factory", 640u64, 5200u64, "CONTENT FACTORY", "#ffb547", 0.0, 362.0, 2.4, fade_keys(5200u64, 5200u64, 0.0, 362.0, 2.4, 220u64, 260u64, 1.8))]),
-        overlay_track("t_kick", "Kicker", [text_clip("c_end_kick", "Blood + OpenCode", 1000u64, 4850u64, "BLOOD ENGINE + OPENCODE DIRECTOR", "#57e6ff", 0.0, 430.0, 1.45, fade_keys(4850u64, 4850u64, 0.0, 430.0, 1.45, 220u64, 240u64, 1.2))]),
+        overlay_track("t_kick", "Kicker", [text_clip("c_end_kick", "10 minute edit", 1000u64, 4850u64, "EDIT ANY VIDEO IN 10 MINUTES", "#57e6ff", 0.0, 430.0, 1.45, fade_keys(4850u64, 4850u64, 0.0, 430.0, 1.45, 220u64, 240u64, 1.2))]),
         overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 3980u64, 1900u64, "github.com/jesseakc/hemocut", "#f4f1ec", 0.0, 492.0, 1.55, kinetic_keys(1900u64, 0.0, 492.0, 1.55, 0.0, 560.0, 1.1))]),
         overlay_track("t_top", "Top tag", [text_clip("c_end_top", "Share the repo", 400u64, 5400u64, "SHARE THE REPO // OPEN SOURCE // MIT", "#6ee7a8", 0.0, -482.0, 1.25, fade_keys(5400u64, 5400u64, 0.0, -482.0, 1.25, 220u64, 220u64, 1.1))]),
     ]
@@ -906,7 +902,7 @@ fn creative_brief_content() -> str {
     b.push("Title: CONTENT FACTORY - 3 posts a day, short form video\n")
     b.push("Format: 1920x1080, 30 fps, 40 s, 120 BPM, 8 shots, H.264 + AAC\n")
     b.push("Engine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\n")
-    b.push("Shots: 01 Hook (3D post slabs pop) | 02 Stage Hero (screenshot on live 3D stage) | 03 Keyframe It (timeline zoom + 3D cursor clicks + keyframe diamonds, then live 3D preview) | 04 OpenCode Director (Tap Apply -> applied) | 05 Media Favorites (Star It -> Filter It) | 06 Content Factory (3 posts a day / short form video) | 07 Export (4K60 zoom click) | 08 End Card (share the repo)\n")
+    b.push("Shots: 01 Hook (real human footage on 3D stage -> 10 minute edit) | 02 Stage Hero (screenshot + clay mold) | 03 Keyframe It (timeline zoom, keyframes, callouts + 3D preview) | 04 OpenCode Director (Tap Apply -> 10-minute edit) | 05 Real Footage (wheel footage + callouts + 3D assets) | 06 Content Factory (3 posts a day / short form video) | 07 Export (4K60 zoom click) | 08 End Card (share the repo)\n")
     b
 }
 
@@ -918,6 +914,7 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
 
     std.sys.Stdio.eprintln("factory: compositing Content Factory UI + stage assets...")
     make_backdrop(media_dir, "backdrop_android", 1u64)?
+    make_backdrop(media_dir, "backdrop_amber", 2u64)?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_stage", "desktop-stage.webp")?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_scene", "desktop-scene.webp")?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_director_plan", "desktop-chat-plan.webp")?
@@ -927,13 +924,16 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_export", "desktop-export-4k.webp")?
     make_stage_card(assets_dir, footage_dir, media_dir, "stage_ui_stage", "desktop-stage.webp", 1u64, "#57e6ff", 1248u32, 780u32, 470.0)?
     make_mobile_trio(assets_dir, footage_dir, media_dir, "mobile_trio_android", 1u64, "#6ee7a8", "#57e6ff", "#ffb547")?
+    std.sys.Stdio.eprintln("factory: compositing real human footage into 3D stage sequences in Blood...")
+    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_man", "real_man", 96u64, 1u64, "#6ee7a8", 1400.0, 540.0)?
+    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_wheel", "real_wheel", 144u64, 2u64, "#ffb547", 1400.0, 540.0)?
 
     std.sys.Stdio.eprintln("factory: writing 8 Content Factory shot projects...")
     write_shot(shots_dir, "01_hook", 4000u64, shot_factory_hook())?
     write_shot(shots_dir, "02_stage", 4000u64, shot_stage_hero())?
     write_shot(shots_dir, "03_timeline", 6000u64, shot_timeline_interaction())?
     write_shot(shots_dir, "04_director", 6000u64, shot_director_interaction())?
-    write_shot(shots_dir, "05_favorites", 6000u64, shot_favorites_interaction())?
+    write_shot(shots_dir, "05_real", 6000u64, shot_real_footage())?
     write_shot(shots_dir, "06_factory", 4000u64, shot_content_factory())?
     write_shot(shots_dir, "07_export", 4000u64, shot_export_interaction())?
     write_shot(shots_dir, "08_end", 6000u64, shot_factory_end())?
@@ -943,7 +943,7 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     plan.push("02_stage\t4000\t30\t1920\t1080\tshots/02_stage.json\tshots/02_stage.mp4\n")
     plan.push("03_timeline\t6000\t30\t1920\t1080\tshots/03_timeline.json\tshots/03_timeline.mp4\n")
     plan.push("04_director\t6000\t30\t1920\t1080\tshots/04_director.json\tshots/04_director.mp4\n")
-    plan.push("05_favorites\t6000\t30\t1920\t1080\tshots/05_favorites.json\tshots/05_favorites.mp4\n")
+    plan.push("05_real\t6000\t30\t1920\t1080\tshots/05_real.json\tshots/05_real.mp4\n")
     plan.push("06_factory\t4000\t30\t1920\t1080\tshots/06_factory.json\tshots/06_factory.mp4\n")
     plan.push("07_export\t4000\t30\t1920\t1080\tshots/07_export.json\tshots/07_export.mp4\n")
     plan.push("08_end\t6000\t30\t1920\t1080\tshots/08_end.json\tshots/08_end.mp4\n")
@@ -951,5 +951,5 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(creative_brief_content()))?
     std.sys.Stdio.eprintln("factory: synthesizing 40 s soundtrack in Blood...")
     write_soundtrack("$out_dir/soundtrack.wav", 40_000u64)?
-    std.sys.Stdio.eprintln("factory: 10 media frames, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
+    std.sys.Stdio.eprintln("factory: 12 media sequences/sets, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
 }

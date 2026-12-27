@@ -63,11 +63,23 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 
 ### Third trailer — "CONTENT FACTORY" + 3x/day short-form drops
 
-[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v4)
+[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v5)
 
 **"CONTENT FACTORY"** is the action cut, made for creators and agencies who
-want to post 3× a day:
+want to post 3× a day — and to show how an entire video gets edited in
+**10 minutes** from real footage:
 
+- **Real human footage** — a potter showing a glazed vase and hands shaping a
+  bowl on the wheel, staged as portrait footage cards on a 3D stage with
+  flying cubes, callouts and kinetic type (`factory/footage/real/`). No
+  footage of anyone who asked not to be on camera is included.
+- **10-minute edit highlight** — `YOUR FOOTAGE → YOUR STORY → 10 MINUTE EDIT`,
+  `EDIT ANY VIDEO IN 10 MINUTES`, `READY TO POST IN 10 MINUTES`.
+- **More timeline + AI ease** — a longer timeline zoom with 3D cursor clicks,
+  **3D keyframe diamonds popping on the real timeline**, the OpenCode Director
+  `TAP APPLY.` tap → applied project → **10-MINUTE EDIT**, plus preview
+  callouts `[ CALLOUT: FRESH CLAY ]` / `[ 3D ASSET: CLAY H ]` and
+  `CALLOUTS + 3D ASSETS // AUTO-ADDED`.
 - **Zoomed UI interactions, animated in Blood** — a 3D diamond cursor glides
   over the real Hemocut UI and clicks, amber click bursts fire, and **3D
   keyframe diamonds pop on the real timeline** while the camera zooms in.
@@ -82,6 +94,9 @@ want to post 3× a day:
   under two 3D press plates with amber lips, then spring up into a chunky clay
   **H** mark while cubes burst out of the mold; clay also appears in two of the
   vertical shorts.
+- **Real-footage showcase** — full stage cards of the potter at the wheel with
+  callout tags `[ HAND-THROWN ]`, `[ SMALL BATCH ]`, `[ WHEEL THROWN ]` and
+  `[ 3D ASSET: CLAY H ]` popping over the footage alongside flying 3D objects.
 - **Content factory copy** — `3 POSTS A DAY`, `SHORT FORM VIDEO`,
   `ONE TIMELINE // POST EVERYWHERE`, and an end card that **shares the repo**:
   `github.com/jesseakc/hemocut`.
@@ -90,19 +105,20 @@ want to post 3× a day:
 bash factory/build.sh --promo content   # → factory/out/hemocut-content-factory.mp4
 ```
 
-**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v4/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
+**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v5/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
 
 **Short-form drops (post 3× a day):** three 12-second **vertical 1080×1920**
 videos built in Blood — Content Factory, Media Favorites, Android Edit Bay —
-now with flying 3D objects over the phones and a clay **H** molded under press
-plates in drops 1 and 3; each with its own poster and captions/calendar in
-[`factory/SHORTS.md`](factory/SHORTS.md):
+now with **real potter footage full-bleed** in drops 1 and 3 (hands on the
+wheel; potter showing a vase), flying 3D objects in every shot, and a clay
+**H** molded under press plates in drops 1 and 3; each with its own poster and
+captions/calendar in [`factory/SHORTS.md`](factory/SHORTS.md):
 
 ```sh
 bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
 ```
 
-**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v2)** · [posting calendar + caption bank](factory/SHORTS.md).
+**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v3)** · [posting calendar + caption bank](factory/SHORTS.md).
 
 ## What it does today
 
@@ -223,10 +239,11 @@ factory/                Blood package "hemocut_factory": promo trailer factory
   canvas.blood, media.blood  screenshot cards, phones, shadows, backdrops
   promo.blood            8 shot projects: 3D choreography + titles + timing
   android.blood          second trailer: ANDROID EDIT BAY (Blood + OpenCode + Favorites)
-  content.blood          third trailer: CONTENT FACTORY (UI zooms + 3D stage + cursor/keyframes)
+  content.blood          third trailer: CONTENT FACTORY (real footage + UI zooms + timeline + clay)
   shorts.blood           vertical 1080x1920 short-form drops (short1|short2|short3)
   build-shorts.sh        3x/day vertical drops -> factory/out/shorts/*.mp4
   SHORTS.md              3x/day posting calendar, caption bank and alt text
+  footage/real/          muted vertical real-footage drops + README
   audio.blood            original 120 BPM synthwave soundtrack synthesizer
   build.sh               factory -> engine render-seq -> ffmpeg pipeline
   PROMPT.md, README.md   creative brief, shot list, remix prompts, guide

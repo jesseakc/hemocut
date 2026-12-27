@@ -190,14 +190,14 @@ bash factory/build.sh --promo android
 
 | # | Time | Title / copy | Action |
 | --- | --- | --- | --- |
-| 1 | 0–4 s | `CONTENT` → `FACTORY` → `3 POSTS A DAY` / `SHORT FORM VIDEO // EVERY DAY` | Three 3D post slabs (phone bodies + neon screens) pop one per beat on stage; orbit cubes; cyan flash; 3D wipe out |
+| 1 | 0–4 s | `YOUR FOOTAGE` → `YOUR STORY` → `10 MINUTE EDIT.` / `FROM YOUR CONTENT` / `CALLOUTS + 3D ASSETS INCLUDED` | Real footage of the potter showing a glazed vase staged as a portrait card on a 3D stage (right); flying cubes over it; kinetic titles on the left; cyan/amber flashes; 3D wipe out |
 | 2 | 4–8 s | `SCREENSHOTS` / `ON A 3D STAGE` / `NOT A FLAT DEMO` then `CLAY 3D // MOLDED IN BLOOD` / `MOLD IT.` / `SQUASH. SHAPE. SHIP IT.` | Stage hero screenshot card with camera tilt/punch, pillars, orbit cubes and flying 3D objects; mid-shot clay blob kneaded + squashed under press plates and molded into a chunky clay H while cubes burst out |
 | 3 | 8–14 s | `KEYFRAME IT.` / `INTUITIVE TIMELINE // TAP. DRAG. DONE.` then `3D SCENE // LIVE PREVIEW` / `WATCH IT MOVE.` | Zoom into timeline; 3D cursor clicks 3 spots, click sparks, 5 keyframe diamonds pop on clips; 3D bar wipe mid-shot; zoom into 3D preview with spinning H mark + orbit ring; 3D cursor clicks play |
-| 4 | 14–20 s | `AI DIRECTOR // OPENCODE GO` / `TAP APPLY.` then `APPLIED // 4 EDITS // 0 CORRUPTION` / `BLOOD DOES THE REST.` | Zoom to Apply plan, 3D cursor clicks (spark burst); mid wipe to applied screenshot and zoom out to reveal the new timeline track |
-| 5 | 20–26 s | `MEDIA FAVORITES // NEW` / `STAR IT.` then `ONE TAP // FAVORITES ONLY` / `FILTER IT.` | Zoom to real media panel; 3D cursor clicks FAVORITES chip; flash cut to filtered view; 3D sparkle diamonds pop on the 3 starred cards |
+| 4 | 14–20 s | `AI DIRECTOR // OPENCODE GO` / `TAP APPLY.` then `APPLIED // 4 EDITS // 0 CORRUPTION` / `10-MINUTE EDIT.` / `CALLOUTS + 3D ASSETS // AUTO-ADDED` | Zoom to Apply plan, 3D cursor clicks (spark burst); mid wipe to applied screenshot and zoom out to reveal the new timeline track; `[ CALLOUT: FRESH CLAY ]` + `[ 3D ASSET: CLAY H ]` pop over the preview |
+| 5 | 20–26 s | `YOUR CONTENT // 10-MINUTE EDIT` / `REAL FOOTAGE.` / `REAL HANDS. REAL CLAY.` then `AI ADDS // CALLOUTS + 3D ASSETS` / `CALLOUTS + 3D.` / `READY TO POST IN 10 MINUTES` | Real hands-on-wheel footage card on an amber 3D stage (right); callout tags `[ HAND-THROWN ]`, `[ SMALL BATCH ]`, `[ WHEEL THROWN ]`, `[ 3D ASSET: CLAY H ]` pop over the card; flying 3D objects; kinetic titles on the left |
 | 6 | 26–30 s | `CONTENT FACTORY // SHIPPED DAILY` / `3 POSTS A DAY` → `CONTENT FACTORY` / `SHORT FORM VIDEO // EVERY DAY` → `ONE TIMELINE // POST EVERYWHERE` | Three-phone stage trio with orbit cubes + 3D sparkle; dynamic zoom/rotation; beat flash mid-shot |
 | 7 | 30–34 s | `DROP. CUT. EXPORT.` / `4K60 EXPORT` then `BLOOD RENDERS // FFMPEG ENCODES` / `RENDER & GO.` | Zoom to Export button, 3D cursor clicks; mid wipe to 4K60 render modal, zoom in, cursor clicks Render & export |
-| 8 | 34–40 s | `HEMOCUT` / `CONTENT FACTORY` / `BLOOD ENGINE + OPENCODE DIRECTOR` / `github.com/jesseakc/hemocut` / top `SHARE THE REPO // OPEN SOURCE // MIT` | H mark + inner/outer orbit rings + pillars; double impact flashes; URL slams in on the 38 s hit |
+| 8 | 34–40 s | `HEMOCUT` / `CONTENT FACTORY` / `EDIT ANY VIDEO IN 10 MINUTES` / `github.com/jesseakc/hemocut` / top `SHARE THE REPO // OPEN SOURCE // MIT` | H mark + inner/outer orbit rings + pillars; double impact flashes; URL slams in on the 38 s hit |
 
 ## Short-form drops (`short1|short2|short3`)
 

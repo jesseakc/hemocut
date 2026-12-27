@@ -470,3 +470,79 @@ pub fn make_vert_backdrop(media_dir: str, id: str, variant: u64) needs { std.sys
     fill_vivid_backdrop(mut buf, VW, VH, variant)
     write_rgba(media_dir, id, buf)?
 }
+
+// ---------------------------------------------------------------------------
+// Real human footage stage sequences (vertical phone footage framed on a
+// 1920x1080 stage; raw 504x896 RGBA frames are extracted by build.sh/ffmpeg
+// and composited here in Blood).
+// ---------------------------------------------------------------------------
+
+priv fn frame5(idx: u64) -> str {
+    if idx < 10u64 {
+        "0000${idx}"
+    } else if idx < 100u64 {
+        "000${idx}"
+    } else if idx < 1000u64 {
+        "00${idx}"
+    } else if idx < 10000u64 {
+        "0${idx}"
+    } else {
+        "${idx}"
+    }
+}
+
+/// Composite a vertical raw-footage sequence into 1920x1080 stage frames:
+/// branded backdrop + glowing rounded bezel + the portrait footage card.
+pub fn make_real_stage_sequence(
+    raw_root: str,
+    media_dir: str,
+    id: str,
+    src_name: str,
+    frames: u64,
+    variant: u64,
+    accent_hex: str,
+    cx: f64,
+    cy: f64,
+) needs { std.sys.Fs } fails { Error } {
+    let w = MEDIA_W
+    let h = MEDIA_H
+    let card_w = 504u64
+    let card_h = 896u64
+    let half_w = 252u64
+    let half_h = 448u64
+    let bg = Vec.filled<u8>(w * h * 4u64, 0u8)
+    fill_backdrop(mut bg, w, h, variant)
+    let accent = col(accent_hex)
+    fill_round_rect(mut bg, w, h, cx, cy, 292.0, 488.0, 56.0, accent, 0.07)
+    fill_round_rect(mut bg, w, h, cx, cy, 278.0, 474.0, 46.0, accent, 0.14)
+    fill_round_rect(mut bg, w, h, cx, cy, 268.0, 464.0, 40.0, accent, 0.96)
+    fill_round_rect(mut bg, w, h, cx, cy, 261.0, 457.0, 34.0, rgb(14u8, 14u8, 23u8), 1.0)
+
+    let dir = "$media_dir/$id"
+    try { std.sys.Fs.make_dir_all(dir)? } catch {
+        _ => fail Error.Msg { detail: "could not create media directory $dir" }
+    }
+    let left = cx.to_u64() - half_w
+    let top = cy.to_u64() - half_h
+    for f in 0..frames {
+        let src_path = "$raw_root/$src_name/${frame5(f)}.rgba"
+        let raw = try { std.sys.Fs.read(src_path)? } catch {
+            std.sys.IoError { .. } => fail Error.Msg { detail: "missing raw footage frame $src_path (build.sh extracts real footage before running the factory)" }
+        }
+        if raw.len() < card_w * card_h * 4u64 {
+            fail Error.Msg { detail: "raw footage frame $src_path is short" }
+        }
+        let out = bg.clone()
+        for y in 0..card_h {
+            let src_row = y * card_w * 4u64
+            let dst_row = ((top + y) * w + left) * 4u64
+            for b in 0..(card_w * 4u64) {
+                out[dst_row + b] = raw[src_row + b]
+            }
+        }
+        let out_path = "$dir/${frame5(f)}.rgba"
+        try { std.sys.Fs.write(out_path, out)? } catch {
+            std.sys.IoError { .. } => fail Error.Msg { detail: "could not write stage footage frame $out_path" }
+        }
+    }
+}

@@ -120,32 +120,39 @@ fn short1_a() -> Project {
     let dur = SHOT_MS
     let cam = v_cam()
     let objs: Vec<SceneObject> = []
-    let cc = v_corner_cubes(dur, "#57e6ff", "#ffb547", 0.34)
+    let cc = v_corner_cubes(dur, "#57e6ff", "#ffb547", 0.30)
     for o in move cc { objs.push(o) }
     v_orbit(mut objs, dur, 0.3, 0u64)
     let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
     for o in move w { objs.push(o) }
+    objs.push(v_fly(cam, "fly1a_1", 280u64, 520u64, "#57e6ff", 140.0, 140.0, 140.0, -160.0, 1560.0, 1240.0, 320.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "fly1a_2", 1350u64, 520u64, "#ffb547", 120.0, 120.0, 34.0, 1240.0, 1480.0, -160.0, 360.0, 90.0, 1.35, -1.5))
+    objs.push(v_fly(cam, "fly1a_3", 2550u64, 500u64, "#ff2e51", 110.0, 110.0, 110.0, -160.0, 280.0, 1240.0, 1580.0, 70.0, 1.20, 1.5))
 
     let img_keys: Vec<ClipKey> = [
-        kc(0u64, 28.0, 16.0, 1.12, 1.8, 1.0),
-        kc(900u64, 0.0, 0.0, 1.03, -1.0, 1.0),
-        kc(1900u64, -14.0, -8.0, 1.08, 0.9, 1.0),
-        kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
-        kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
+        kc(0u64, 0.0, 22.0, 1.08, 0.0, 1.0),
+        kc(800u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(1700u64, 0.0, -14.0, 1.06, 0.0, 1.0),
+        kc(2650u64, 0.0, 0.0, 1.01, 0.0, 1.0),
+        kc(3700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
     ]
-    objs.push(v_fly(cam, "fly1a_1", 280u64, 520u64, "#57e6ff", 140.0, 140.0, 140.0, -160.0, 1660.0, 1240.0, 300.0, -80.0, 1.25, 1.4))
-    objs.push(v_fly(cam, "fly1a_2", 1450u64, 520u64, "#ffb547", 120.0, 120.0, 34.0, 1240.0, 1520.0, -160.0, 340.0, 90.0, 1.35, -1.5))
-    objs.push(v_fly(cam, "fly1a_3", 2620u64, 500u64, "#ff2e51", 110.0, 110.0, 110.0, -160.0, 260.0, 1240.0, 1650.0, 70.0, 1.20, 1.5))
+    let dim_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 0.0, 1.0, 0.0, 0.44),
+        kc(4000u64, 0.0, 0.0, 1.0, 0.0, 0.44),
+    ]
     let tracks: Vec<Track> = [
-        video_track("t_footage", "Timeline phone", [image_clip_sized("c_phone", "Mobile timeline stage", 0u64, dur, "v_phone_timeline", 1080u64, 1920u64, img_keys)]),
+        video_track("t_real", "Real wheel footage", [video_clip_sized("c_real", "Real potter wheel", 0u64, dur, "real_wheel", 810u64, 1440u64, 24u64, 96u64, img_keys)]),
+        video_track("t_dim", "Dim footage", [color_clip("dim", "Dim ink", 0u64, dur, "#07070b", "#07070b", dim_keys)]),
         video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80)]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "Short form", 100u64, 3600u64, "HEMOCUT // SHORT FORM", "#57e6ff", 0.0, -740.0, 1.0, fade_keys(3600u64, 3600u64, 0.0, -740.0, 1.0, 180u64, 180u64, 0.9))]),
-        overlay_track("t_w1", "CONTENT", [text_clip("c_w1", "CONTENT", 0u64, 1150u64, "CONTENT", "#f4f1ec", 0.0, -560.0, 2.5, slam_keys(1150u64, 0.0, -560.0, 2.5, 3.6))]),
-        overlay_track("t_w2", "FACTORY", [text_clip("c_w2", "FACTORY", 1050u64, 1250u64, "FACTORY", "#57e6ff", 0.0, -420.0, 2.5, slam_keys(1250u64, 0.0, -420.0, 2.5, 3.6))]),
-        overlay_track("t_w3", "3 posts a day", [text_clip("c_w3", "3 POSTS A DAY", 2200u64, 1700u64, "3 POSTS A DAY", "#ffb547", 0.0, 610.0, 1.6, slam_keys(1700u64, 0.0, 610.0, 1.6, 2.2))]),
-        overlay_track("t_sub", "Short form video", [text_clip("c_sub", "Short form video", 2450u64, 1450u64, "SHORT FORM VIDEO", "#6ee7a8", 0.0, 705.0, 1.05, fade_keys(1450u64, 1450u64, 0.0, 705.0, 1.05, 160u64, 160u64, 0.9))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real footage 10 min", 100u64, 3600u64, "REAL FOOTAGE // 10 MINUTE EDIT", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_w1", "YOUR CONTENT", [text_clip("c_w1", "YOUR CONTENT", 0u64, 1200u64, "YOUR\nCONTENT", "#f4f1ec", 0.0, -480.0, 2.2, slam_keys(1200u64, 0.0, -480.0, 2.2, 3.2))]),
+        overlay_track("t_w2", "10 MINUTE EDIT", [text_clip("c_w2", "10 MINUTE EDIT", 1100u64, 1500u64, "10 MINUTE\nEDIT", "#ffb547", 0.0, -480.0, 2.0, slam_keys(1500u64, 0.0, -480.0, 2.0, 3.0))]),
+        overlay_track("t_w3", "CALLOUTS + 3D", [text_clip("c_w3", "CALLOUTS + 3D", 2450u64, 1300u64, "CALLOUTS + 3D", "#f4f1ec", 0.0, -470.0, 1.7, slam_keys(1300u64, 0.0, -470.0, 1.7, 2.3))]),
+        overlay_track("t_sub", "Ready in 10", [text_clip("c_sub", "Ready in 10 minutes", 2600u64, 1100u64, "READY TO POST IN 10 MINUTES", "#6ee7a8", 0.0, -380.0, 0.85, fade_keys(1100u64, 1100u64, 0.0, -380.0, 0.85, 160u64, 160u64, 0.75))]),
+        overlay_track("t_w4", "10 minute edit bottom", [text_clip("c_w4", "10-MINUTE EDIT", 1600u64, 2000u64, "10-MINUTE EDIT", "#ffb547", 0.0, 610.0, 1.4, kinetic_keys(2000u64, 0.0, 610.0, 1.4, 0.0, 690.0, 1.15))]),
     ]
-    v_vert_project("Short 1A - Content Factory Hook", dur, "#04070e", "#120c22", move objs, move tracks)
+    v_vert_project("Short 1A - Real Footage 10 Minute Edit", dur, "#04070e", "#120c22", move objs, move tracks)
 }
 
 fn short1_b() -> Project {
@@ -179,10 +186,10 @@ fn short1_b() -> Project {
             flash_clip("flash_a", 140u64, 260u64, "#ffb547", "#ff2e51", 0.54),
             flash_clip("flash_b", 2040u64, 220u64, "#f4f1ec", "#6ee7a8", 0.46),
         ]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "One timeline", 100u64, 3600u64, "ONE TIMELINE // SHORT FORM", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "One timeline 10 min", 100u64, 3600u64, "ONE TIMELINE // 10 MINUTE EDIT", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
         overlay_track("t_big", "Zoom keyframe cut", [text_clip("c_big", "Zoom keyframe cut", 250u64, 1750u64, "ZOOM.\nKEYFRAME.\nCUT.", "#f4f1ec", 0.0, -500.0, 1.55, slam_keys(1750u64, 0.0, -500.0, 1.55, 2.2))]),
-        overlay_track("t_w", "Post everywhere", [text_clip("c_w", "Post everywhere", 2050u64, 1650u64, "POST EVERYWHERE", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
-        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2300u64, 1400u64, "3 POSTS A DAY // EVERY DAY", "#ffb547", 0.0, 680.0, 0.8, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.8, 160u64, 160u64, 0.72))]),
+        overlay_track("t_w", "Post everywhere", [text_clip("c_w", "Callouts 3D", 2050u64, 1650u64, "CALLOUTS + 3D", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "Auto added", 2300u64, 1400u64, "AUTO-ADDED IN 10 MINUTES", "#ffb547", 0.0, 680.0, 0.9, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.9, 160u64, 160u64, 0.8))]),
     ]
     v_vert_project("Short 1B - Zoom Keyframe Cut", dur, "#050912", "#131028", move objs, move tracks)
 }
@@ -203,9 +210,9 @@ fn short1_c() -> Project {
             kc(4000u64, 0.0, -24.0, 1.01, 0.6, 1.0),
         ])]),
         video_track("t_flash", "Flash", [flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#57e6ff", 0.68)]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "Content factory", 350u64, 3500u64, "HEMOCUT // CONTENT FACTORY", "#57e6ff", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "10-minute edits", 350u64, 3500u64, "HEMOCUT // 10-MINUTE EDITS", "#57e6ff", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
         overlay_track("t_title", "HEMOCUT", [text_clip("c_brand", "HEMOCUT", 180u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -560.0, 2.6, slam_keys(3700u64, 0.0, -560.0, 2.6, 3.8))]),
-        overlay_track("t_tag", "Content factory", [text_clip("c_tag", "Content factory", 600u64, 3200u64, "CONTENT FACTORY", "#ffb547", 0.0, 520.0, 1.5, kinetic_keys(3200u64, 0.0, 520.0, 1.5, 0.0, 600.0, 1.2))]),
+        overlay_track("t_tag", "Content factory", [text_clip("c_tag", "10-minute edits", 600u64, 3200u64, "10-MINUTE EDITS", "#ffb547", 0.0, 520.0, 1.5, kinetic_keys(3200u64, 0.0, 520.0, 1.5, 0.0, 600.0, 1.2))]),
         overlay_track("t_share", "Share the repo", [text_clip("c_share", "Share the repo", 1300u64, 2500u64, "SHARE THE REPO", "#6ee7a8", 0.0, 620.0, 1.25, fade_keys(2500u64, 2500u64, 0.0, 620.0, 1.25, 180u64, 180u64, 1.05))]),
         overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 1800u64, 2000u64, "github.com/\njesseakc/hemocut", "#f4f1ec", 0.0, 720.0, 1.05, kinetic_keys(2000u64, 0.0, 720.0, 1.05, 0.0, 790.0, 0.9))]),
     ]
@@ -316,32 +323,38 @@ fn short3_a() -> Project {
     let dur = SHOT_MS
     let cam = v_cam()
     let objs: Vec<SceneObject> = []
-    let cc = v_corner_cubes(dur, "#6ee7a8", "#57e6ff", 0.32)
+    let cc = v_corner_cubes(dur, "#6ee7a8", "#57e6ff", 0.30)
     for o in move cc { objs.push(o) }
     v_orbit(mut objs, dur, 0.6, 3u64)
     let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
     for o in move w { objs.push(o) }
+    objs.push(v_fly(cam, "fly3a_1", 260u64, 520u64, "#6ee7a8", 140.0, 140.0, 140.0, -160.0, 1560.0, 1240.0, 320.0, -80.0, 1.24, 1.4))
+    objs.push(v_fly(cam, "fly3a_2", 1380u64, 520u64, "#ffb547", 115.0, 115.0, 34.0, 1240.0, 1480.0, -160.0, 340.0, 90.0, 1.34, -1.5))
+    objs.push(v_fly(cam, "fly3a_3", 2580u64, 500u64, "#57e6ff", 105.0, 105.0, 105.0, -160.0, 280.0, 1240.0, 1580.0, 70.0, 1.20, 1.5))
 
     let img_keys: Vec<ClipKey> = [
-        kc(0u64, 26.0, 14.0, 1.12, -1.8, 1.0),
-        kc(900u64, 0.0, 0.0, 1.03, 1.0, 1.0),
-        kc(1900u64, -14.0, -8.0, 1.08, -0.9, 1.0),
-        kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
-        kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
+        kc(0u64, 0.0, 20.0, 1.08, 0.0, 1.0),
+        kc(850u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(1750u64, 0.0, -14.0, 1.06, 0.0, 1.0),
+        kc(2700u64, 0.0, 0.0, 1.01, 0.0, 1.0),
+        kc(3700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
     ]
-    objs.push(v_fly(cam, "fly3a_1", 260u64, 520u64, "#6ee7a8", 140.0, 140.0, 140.0, -160.0, 1620.0, 1240.0, 340.0, -80.0, 1.24, 1.4))
-    objs.push(v_fly(cam, "fly3a_2", 1450u64, 520u64, "#ffb547", 115.0, 115.0, 34.0, 1240.0, 1480.0, -160.0, 320.0, 90.0, 1.34, -1.5))
-    objs.push(v_fly(cam, "fly3a_3", 2620u64, 500u64, "#57e6ff", 105.0, 105.0, 105.0, -160.0, 260.0, 1240.0, 1650.0, 70.0, 1.20, 1.5))
+    let dim_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 0.0, 1.0, 0.0, 0.44),
+        kc(4000u64, 0.0, 0.0, 1.0, 0.0, 0.44),
+    ]
     let tracks: Vec<Track> = [
-        video_track("t_footage", "Director phone", [image_clip_sized("c_phone", "Mobile director stage", 0u64, dur, "v_phone_director", 1080u64, 1920u64, img_keys)]),
+        video_track("t_real", "Real potter footage", [video_clip_sized("c_real", "Real potter man", 0u64, dur, "real_man", 810u64, 1440u64, 24u64, 96u64, img_keys)]),
+        video_track("t_dim", "Dim footage", [color_clip("dim", "Dim ink", 0u64, dur, "#07070b", "#07070b", dim_keys)]),
         video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#6ee7a8", 0.78)]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "Blood plus OpenCode", 100u64, 3600u64, "BUILT ON BLOOD + OPENCODE", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
-        overlay_track("t_w1", "ANDROID", [text_clip("c_w1", "ANDROID", 0u64, 1250u64, "ANDROID", "#6ee7a8", 0.0, -560.0, 2.5, slam_keys(1250u64, 0.0, -560.0, 2.5, 3.6))]),
-        overlay_track("t_w2", "EDIT BAY", [text_clip("c_w2", "EDIT BAY", 1100u64, 1350u64, "EDIT BAY", "#f4f1ec", 0.0, -420.0, 2.2, slam_keys(1350u64, 0.0, -420.0, 2.2, 3.3))]),
-        overlay_track("t_w3", "Blood plus OpenCode", [text_clip("c_w3", "Blood plus OpenCode", 2200u64, 1700u64, "BLOOD + OPENCODE", "#ffb547", 0.0, 610.0, 1.5, kinetic_keys(1700u64, 0.0, 610.0, 1.5, 0.0, 690.0, 1.2))]),
-        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2450u64, 1450u64, "3 POSTS A DAY", "#6ee7a8", 0.0, 705.0, 1.05, fade_keys(1450u64, 1450u64, 0.0, 705.0, 1.05, 160u64, 160u64, 0.9))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real footage android", 100u64, 3600u64, "REAL FOOTAGE // ANDROID EDITOR", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_w1", "ANDROID", [text_clip("c_w1", "ANDROID", 0u64, 1250u64, "ANDROID", "#6ee7a8", 0.0, -500.0, 2.4, slam_keys(1250u64, 0.0, -500.0, 2.4, 3.5))]),
+        overlay_track("t_w2", "EDIT BAY", [text_clip("c_w2", "EDIT BAY", 1100u64, 1400u64, "EDIT BAY", "#f4f1ec", 0.0, -380.0, 2.2, slam_keys(1400u64, 0.0, -380.0, 2.2, 3.3))]),
+        overlay_track("t_w3", "10-MINUTE EDIT", [text_clip("c_w3", "10-MINUTE EDIT", 2300u64, 1500u64, "10-MINUTE EDIT", "#ffb547", 0.0, 610.0, 1.3, kinetic_keys(1500u64, 0.0, 610.0, 1.3, 0.0, 690.0, 1.1))]),
+        overlay_track("t_sub", "Blood OpenCode 3D", [text_clip("c_sub", "Blood plus OpenCode 3D", 2450u64, 1350u64, "BLOOD + OPENCODE + 3D", "#6ee7a8", 0.0, 705.0, 0.9, fade_keys(1350u64, 1350u64, 0.0, 705.0, 0.9, 160u64, 160u64, 0.8))]),
     ]
-    v_vert_project("Short 3A - Android Edit Bay Hook", dur, "#040910", "#0c1a2b", move objs, move tracks)
+    v_vert_project("Short 3A - Real Footage Android Edit Bay", dur, "#040910", "#0c1a2b", move objs, move tracks)
 }
 
 fn short3_b() -> Project {
@@ -375,10 +388,10 @@ fn short3_b() -> Project {
             flash_clip("flash_a", 140u64, 260u64, "#f4f1ec", "#ffb547", 0.56),
             flash_clip("flash_b", 1980u64, 220u64, "#f4f1ec", "#8b6cff", 0.46),
         ]),
-        overlay_track("t_top", "Top tag", [text_clip("c_top", "3D stage", 100u64, 3600u64, "3D STAGE // SHORT FORM", "#ffb547", 0.0, -740.0, 0.85, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.85, 180u64, 180u64, 0.76))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "3D stage 10 min", 100u64, 3600u64, "3D STAGE // 10-MINUTE EDIT", "#ffb547", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
         overlay_track("t_big", "Make it move", [text_clip("c_big", "Make it move", 200u64, 1800u64, "MAKE IT\nMOVE.", "#f4f1ec", 0.0, -540.0, 2.3, slam_keys(1800u64, 0.0, -540.0, 2.3, 3.3))]),
-        overlay_track("t_w", "Content factory", [text_clip("c_w", "Content factory", 2050u64, 1650u64, "CONTENT FACTORY", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
-        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2300u64, 1400u64, "3 POSTS A DAY // EVERY DAY", "#6ee7a8", 0.0, 680.0, 0.8, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.8, 160u64, 160u64, 0.72))]),
+        overlay_track("t_w", "Content factory", [text_clip("c_w", "Callouts 3D", 2050u64, 1650u64, "CALLOUTS + 3D", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "Auto added", 2300u64, 1400u64, "AUTO-ADDED IN 10 MINUTES", "#6ee7a8", 0.0, 680.0, 0.9, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.9, 160u64, 160u64, 0.8))]),
     ]
     v_vert_project("Short 3B - Make It Move", dur, "#050912", "#131028", move objs, move tracks)
 }
