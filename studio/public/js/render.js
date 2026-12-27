@@ -384,7 +384,7 @@ export function createImageCache(onLoad) {
     if (entry) return entry.img
     const img = new Image()
     entry = { img }
-    cache.set(url, img)
+    cache.set(url, entry)
     img.decoding = 'async'
     img.onload = () => onLoad && onLoad(url)
     img.onerror = () => {

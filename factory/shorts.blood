@@ -477,3 +477,386 @@ pub fn build_short(out_dir: str, assets_dir: str, footage_dir: str, variant: u64
     write_soundtrack("$out_dir/soundtrack.wav", 12_000u64)?
     std.sys.Stdio.eprintln("factory: 6 media frames, 3 shots, 12 s soundtrack, 360 frames @ 30 fps ready in $out_dir")
 }
+
+// ---------------------------------------------------------------------------
+// Vertical X cut — 1080x1920, 40 s, 8 shots, 120 BPM. Real pottery footage,
+// real Hemocut app edits (screen recording + real timeline screenshots),
+// heavy UI zooms, callouts + 3D assets, clay H press and repo end card.
+// ---------------------------------------------------------------------------
+
+fn v_zoom_key(t: u64, fx: f64, fy: f64, s: f64) -> ClipKey {
+    kc(t, -(fx - 540.0) * s, -(fy - 960.0) * s, s, 0.0, 1.0)
+}
+
+fn dim_clip(dur: u64, alpha: f64) -> Clip {
+    let keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 0.0, 1.0, 0.0, alpha),
+        kc(dur, 0.0, 0.0, 1.0, 0.0, alpha),
+    ]
+    color_clip("dim", "Dim ink", 0u64, dur, "#07070b", "#07070b", keys)
+}
+
+fn xvid(id: str, name: str, start: u64, dur: u64, src: str, src_w: u64, src_h: u64, frames: u64, move keys: Vec<ClipKey>) -> Clip {
+    video_clip_sized(id, name, start, dur, src, src_w, src_h, 24u64, frames, keys)
+}
+
+fn ximg(id: str, name: str, start: u64, dur: u64, src: str, move keys: Vec<ClipKey>) -> Clip {
+    image_clip_sized(id, name, start, dur, src, 1080u64, 1920u64, keys)
+}
+
+/// 0-4 s: real potter footage hook -> "10 MINUTE EDIT."
+fn xcut_hook() -> Project {
+    let dur = 4000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#57e6ff", "#ffb547", 0.30)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 0.3, 0u64)
+    objs.push(v_fly(cam, "xf1", 260u64, 520u64, "#57e6ff", 140.0, 140.0, 140.0, -160.0, 1560.0, 1240.0, 320.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "xf2", 1320u64, 520u64, "#ffb547", 118.0, 118.0, 34.0, 1240.0, 1480.0, -160.0, 340.0, 90.0, 1.35, -1.5))
+    objs.push(v_fly(cam, "xf3", 2520u64, 500u64, "#ff2e51", 108.0, 108.0, 108.0, -160.0, 280.0, 1240.0, 1580.0, 70.0, 1.20, 1.5))
+    let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w { objs.push(o) }
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 20.0, 1.08, 0.0, 1.0),
+        kc(900u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(1900u64, 0.0, -12.0, 1.06, 0.0, 1.0),
+        kc(2900u64, 0.0, 0.0, 1.01, 0.0, 1.0),
+        kc(3700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_real", "Real potter footage", [xvid("c_real", "Potter with vase", 0u64, dur, "real_man", 810u64, 1440u64, 96u64, img_keys)]),
+        video_track("t_dim", "Dim", [dim_clip(dur, 0.42)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80),
+            flash_clip("flash1", 1960u64, 220u64, "#ffb547", "#ff2e51", 0.46),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real footage 10 min", 100u64, 3600u64, "REAL FOOTAGE // 10 MINUTE EDIT", "#57e6ff", 0.0, -745.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -745.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_w1", "Your footage", [text_clip("c_w1", "YOUR FOOTAGE", 0u64, 1200u64, "YOUR\nFOOTAGE", "#f4f1ec", 0.0, -500.0, 2.0, slam_keys(1200u64, 0.0, -500.0, 2.0, 3.0))]),
+        overlay_track("t_w2", "Your story", [text_clip("c_w2", "YOUR STORY", 1100u64, 1450u64, "YOUR\nSTORY", "#57e6ff", 0.0, -500.0, 2.0, slam_keys(1450u64, 0.0, -500.0, 2.0, 3.0))]),
+        overlay_track("t_w3", "10 minute edit", [text_clip("c_w3", "10 MINUTE EDIT", 2400u64, 1550u64, "10 MINUTE\nEDIT.", "#ffb547", 0.0, -500.0, 1.9, slam_keys(1550u64, 0.0, -500.0, 1.9, 2.9))]),
+        overlay_track("t_sub", "From your content", [text_clip("c_sub", "From your content", 2550u64, 1250u64, "FROM YOUR CONTENT", "#6ee7a8", 0.0, 610.0, 1.05, fade_keys(1250u64, 1250u64, 0.0, 610.0, 1.05, 160u64, 160u64, 0.92))]),
+        overlay_track("t_call1", "Callout real pottery", [text_clip("c_call1", "Callout real pottery", 520u64, 1850u64, "[ REAL POTTERY ]", "#ffb547", 0.0, 160.0, 1.3, kinetic_keys(1850u64, 0.0, 160.0, 1.3, 0.0, 225.0, 1.05))]),
+        overlay_track("t_call2", "Callout small batch", [text_clip("c_call2", "Callout small batch", 1750u64, 1400u64, "[ SMALL BATCH ]", "#57e6ff", 0.0, 260.0, 1.2, kinetic_keys(1400u64, 0.0, 260.0, 1.2, 0.0, 325.0, 0.95))]),
+    ]
+    v_vert_project("XCut 1 - Real Footage Hook", dur, "#04070e", "#120c22", move objs, move tracks)
+}
+
+/// 4-8 s: real wheel footage full-bleed + clay H press.
+fn xcut_clay() -> Project {
+    let dur = 4000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ffb547", "#57e6ff", 0.30)
+    for o in move cc { objs.push(o) }
+    let clay = v_clay(cam, 900u64, 2800u64)
+    for o in move clay { objs.push(o) }
+    objs.push(v_fly(cam, "xcf1", 300u64, 520u64, "#ffb547", 118.0, 118.0, 34.0, 1240.0, 260.0, -160.0, 1480.0, -80.0, 1.32, 1.4))
+    objs.push(v_fly(cam, "xcf2", 3050u64, 480u64, "#57e6ff", 92.0, 92.0, 92.0, 470.0, 900.0, -160.0, 260.0, 60.0, 1.20, 1.6))
+    objs.push(v_fly(cam, "xcf3", 3120u64, 480u64, "#6ee7a8", 92.0, 92.0, 92.0, 610.0, 920.0, 1240.0, 1580.0, -60.0, 1.25, -1.4))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 20.0, 1.08, 0.0, 1.0),
+        kc(900u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(1900u64, 0.0, -12.0, 1.06, 0.0, 1.0),
+        kc(2900u64, 0.0, 0.0, 1.01, 0.0, 1.0),
+        kc(3700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_real", "Real wheel footage", [xvid("c_real", "Wheel throw", 0u64, dur, "real_wheel", 810u64, 1440u64, 96u64, keys)]),
+        video_track("t_dim", "Dim", [dim_clip(dur, 0.42)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#ffb547", 0.65),
+            flash_clip("flash1", 3260u64, 220u64, "#ffb547", "#ff2e51", 0.40),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Clay 3d molded", 150u64, 3500u64, "CLAY 3D // MOLDED IN BLOOD", "#ffb547", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_title", "Mold it", [text_clip("c_title", "MOLD IT.", 180u64, 1700u64, "MOLD IT.", "#f4f1ec", 0.0, -500.0, 2.2, slam_keys(1700u64, 0.0, -500.0, 2.2, 3.2))]),
+        overlay_track("t_sub1", "Squash shape ship", [text_clip("c_sub1", "SQUASH SHAPE SHIP", 900u64, 1900u64, "SQUASH. SHAPE. SHIP IT.", "#57e6ff", 0.0, -370.0, 0.9, fade_keys(1900u64, 1900u64, 0.0, -370.0, 0.9, 160u64, 160u64, 0.8))]),
+        overlay_track("t_w2", "Clay H asset", [text_clip("c_w2", "CLAY H 3D ASSET", 2200u64, 1600u64, "CLAY H // 3D ASSET", "#ffb547", 0.0, 560.0, 1.2, kinetic_keys(1600u64, 0.0, 560.0, 1.2, 0.0, 635.0, 1.0))]),
+        overlay_track("t_sub2", "Pressed in Blood", [text_clip("c_sub2", "PRESSED IN BLOOD", 2400u64, 1300u64, "PRESSED IN BLOOD", "#6ee7a8", 0.0, 660.0, 1.05, fade_keys(1300u64, 1300u64, 0.0, 660.0, 1.05, 160u64, 160u64, 0.92))]),
+    ]
+    v_vert_project("XCut 2 - Clay Molding Over Wheel", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+/// 8-14 s: real app recording cropped to the timeline, heavily zoomed & panned
+/// while the edits happen (callouts, 3D box, split, scrub).
+fn xcut_timeline() -> Project {
+    let dur = 6000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    objs.push(v_fly(cam, "xft1", 280u64, 520u64, "#57e6ff", 128.0, 128.0, 128.0, -160.0, 300.0, 1240.0, 420.0, 60.0, 1.20, 1.4))
+    objs.push(v_fly(cam, "xft2", 1500u64, 520u64, "#ffb547", 108.0, 108.0, 32.0, 1240.0, 1700.0, -160.0, 1600.0, -50.0, 1.30, -1.5))
+    objs.push(v_fly(cam, "xft3", 3300u64, 500u64, "#8b6cff", 96.0, 96.0, 96.0, -160.0, 1750.0, 1240.0, 1700.0, -50.0, 1.22, 1.5))
+    objs.push(v_fly(cam, "xft4", 4700u64, 500u64, "#6ee7a8", 100.0, 100.0, 100.0, 1240.0, 160.0, -160.0, 420.0, 60.0, 1.25, -1.4))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tl_keys: Vec<ClipKey> = [
+        v_zoom_key(0u64, 540.0, 960.0, 1.0),
+        v_zoom_key(280u64, 540.0, 960.0, 1.0),
+        v_zoom_key(860u64, 540.0, 865.0, 1.55),
+        v_zoom_key(1700u64, 410.0, 865.0, 2.15),
+        v_zoom_key(2600u64, 450.0, 865.0, 2.50),
+        v_zoom_key(3500u64, 660.0, 865.0, 2.35),
+        v_zoom_key(4400u64, 700.0, 865.0, 2.60),
+        v_zoom_key(5300u64, 570.0, 865.0, 2.05),
+        v_zoom_key(5700u64, 560.0, 865.0, 2.0),
+        v_zoom_key(6000u64, 560.0, 865.0, 2.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_app", "Real app timeline recording", [xvid("c_app_tl", "Real app timeline edit", 0u64, dur, "app_timeline", 1080u64, 1920u64, 129u64, tl_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#57e6ff", 0.55),
+            flash_clip("flash1", 4040u64, 180u64, "#ffb547", "#ff2e51", 0.30),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real edits happening", 120u64, 5500u64, "REAL EDITS HAPPENING // POTTERY", "#6ee7a8", 0.0, -750.0, 0.8, fade_keys(5500u64, 5500u64, 0.0, -750.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_a", "Real edits", [text_clip("c_a", "REAL EDITS.", 160u64, 1850u64, "REAL EDITS.", "#f4f1ec", 0.0, -560.0, 2.0, slam_keys(1850u64, 0.0, -560.0, 2.0, 3.0))]),
+        overlay_track("t_b", "Actual timeline", [text_clip("c_b", "ACTUAL TIMELINE.", 2100u64, 1550u64, "ACTUAL TIMELINE.", "#f4f1ec", 0.0, -560.0, 1.35, kinetic_keys(1550u64, 0.0, -560.0, 1.35, 0.0, -625.0, 1.05))]),
+        overlay_track("t_c", "Add split scrub", [text_clip("c_c", "ADD SPLIT SCRUB", 3750u64, 1900u64, "ADD. SPLIT. SCRUB.", "#ffb547", 0.0, -560.0, 1.3, kinetic_keys(1900u64, 0.0, -560.0, 1.3, 0.0, -625.0, 1.05))]),
+        overlay_track("t_sa", "Pottery on timeline", [text_clip("c_sa", "POTTERY ON THE TIMELINE", 700u64, 1400u64, "POTTERY ON THE TIMELINE", "#57e6ff", 0.0, 630.0, 0.95, fade_keys(1400u64, 1400u64, 0.0, 630.0, 0.95, 160u64, 160u64, 0.84))]),
+        overlay_track("t_sb", "Clips callouts 3D", [text_clip("c_sb", "CLIPS CALLOUTS 3D", 2250u64, 1400u64, "CLIPS + CALLOUTS + 3D", "#ffb547", 0.0, 630.0, 0.95, fade_keys(1400u64, 1400u64, 0.0, 630.0, 0.95, 160u64, 160u64, 0.84))]),
+        overlay_track("t_sc", "Zoomed on real app", [text_clip("c_sc", "ZOOMED ON THE REAL APP", 4050u64, 1500u64, "ZOOMED ON THE REAL APP", "#6ee7a8", 0.0, 630.0, 0.95, fade_keys(1500u64, 1500u64, 0.0, 630.0, 0.95, 160u64, 160u64, 0.84))]),
+    ]
+    v_vert_project("XCut 3 - Real Timeline Edits", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+/// 14-20 s: full real app recording card — watch callouts + 3D box get added.
+fn xcut_real_edit() -> Project {
+    let dur = 6000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    objs.push(v_fly(cam, "xfe1", 280u64, 520u64, "#57e6ff", 128.0, 128.0, 128.0, -160.0, 280.0, 1240.0, 400.0, 60.0, 1.22, 1.4))
+    objs.push(v_fly(cam, "xfe2", 1900u64, 520u64, "#ffb547", 108.0, 108.0, 32.0, 1240.0, 1640.0, -160.0, 1560.0, -50.0, 1.32, -1.5))
+    objs.push(v_fly(cam, "xfe3", 3600u64, 520u64, "#8b6cff", 96.0, 96.0, 96.0, -160.0, 1660.0, 1240.0, 1620.0, -50.0, 1.22, 1.5))
+    objs.push(v_fly(cam, "xfe4", 4700u64, 500u64, "#6ee7a8", 100.0, 100.0, 100.0, 1240.0, 160.0, -160.0, 420.0, 60.0, 1.26, -1.4))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let keys: Vec<ClipKey> = [
+        v_zoom_key(0u64, 540.0, 960.0, 1.0),
+        v_zoom_key(260u64, 540.0, 960.0, 1.0),
+        v_zoom_key(850u64, 540.0, 880.0, 1.32),
+        v_zoom_key(1900u64, 540.0, 860.0, 1.46),
+        v_zoom_key(3100u64, 540.0, 900.0, 1.36),
+        v_zoom_key(4500u64, 540.0, 880.0, 1.50),
+        v_zoom_key(5500u64, 540.0, 890.0, 1.34),
+        v_zoom_key(6000u64, 540.0, 960.0, 1.05),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_app", "Real app edit recording", [xvid("c_app_full", "Real app edit", 0u64, dur, "app_full", 1080u64, 1920u64, 144u64, keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#57e6ff", 0.55),
+            flash_clip("flash1", 3920u64, 180u64, "#ffb547", "#ff2e51", 0.30),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real app recording", 120u64, 5500u64, "REAL APP RECORDING // LIVE", "#ffb547", 0.0, -750.0, 0.8, fade_keys(5500u64, 5500u64, 0.0, -750.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_a", "Watch the edit", [text_clip("c_a", "WATCH THE EDIT.", 150u64, 1900u64, "WATCH THE EDIT.", "#f4f1ec", 0.0, -560.0, 1.55, slam_keys(1900u64, 0.0, -560.0, 1.55, 2.4))]),
+        overlay_track("t_b", "Callout 3D box", [text_clip("c_b", "CALLOUT + 3D BOX.", 2150u64, 1600u64, "CALLOUT + 3D BOX.", "#f4f1ec", 0.0, -560.0, 1.4, kinetic_keys(1600u64, 0.0, -560.0, 1.4, 0.0, -625.0, 1.1))]),
+        overlay_track("t_c", "10 minute edit", [text_clip("c_c", "10-MINUTE EDIT.", 3900u64, 1750u64, "10-MINUTE EDIT.", "#ffb547", 0.0, -560.0, 1.55, kinetic_keys(1750u64, 0.0, -560.0, 1.55, 0.0, -625.0, 1.2))]),
+        overlay_track("t_sa", "Type the callout", [text_clip("c_sa", "TYPE THE CALLOUT", 500u64, 1400u64, "TYPE THE CALLOUT", "#57e6ff", 0.0, 630.0, 1.0, fade_keys(1400u64, 1400u64, 0.0, 630.0, 1.0, 160u64, 160u64, 0.88))]),
+        overlay_track("t_sb", "3D assets one tap", [text_clip("c_sb", "3D ASSETS ONE TAP", 2300u64, 1350u64, "3D ASSETS IN ONE TAP", "#ffb547", 0.0, 630.0, 0.95, fade_keys(1350u64, 1350u64, 0.0, 630.0, 0.95, 160u64, 160u64, 0.84))]),
+        overlay_track("t_sc", "Ready to post", [text_clip("c_sc", "READY TO POST", 4100u64, 1450u64, "READY TO POST", "#6ee7a8", 0.0, 630.0, 1.1, fade_keys(1450u64, 1450u64, 0.0, 630.0, 1.1, 160u64, 160u64, 0.96))]),
+    ]
+    v_vert_project("XCut 4 - Real Edits Happening", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+/// 20-26 s: more pottery clips full-bleed — trimming, then finished shelves.
+fn xcut_pottery() -> Project {
+    let dur = 6000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ffb547", "#6ee7a8", 0.30)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 0.8, 2u64)
+    objs.push(v_fly(cam, "xfp1", 260u64, 520u64, "#57e6ff", 130.0, 130.0, 130.0, -160.0, 1560.0, 1240.0, 320.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "xfp2", 1300u64, 520u64, "#ffb547", 110.0, 110.0, 32.0, 1240.0, 1500.0, -160.0, 340.0, 90.0, 1.35, -1.5))
+    objs.push(v_fly(cam, "xfp3", 2900u64, 460u64, "#8b6cff", 96.0, 96.0, 96.0, 1240.0, 300.0, -160.0, 1500.0, 70.0, 1.22, 1.5))
+    objs.push(v_fly(cam, "xfp4", 4300u64, 500u64, "#6ee7a8", 108.0, 108.0, 108.0, -160.0, 280.0, 1240.0, 1580.0, 70.0, 1.25, -1.4))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let keys_a: Vec<ClipKey> = [
+        kc(0u64, 0.0, 18.0, 1.07, 0.0, 1.0),
+        kc(900u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(2000u64, 0.0, -10.0, 1.06, 0.0, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+    ]
+    let keys_b: Vec<ClipKey> = [
+        kc(0u64, 0.0, -10.0, 1.06, 0.0, 1.0),
+        kc(900u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(2000u64, 0.0, 12.0, 1.07, 0.0, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.04, 0.0, 1.0),
+    ]
+    let real_clips: Vec<Clip> = []
+    real_clips.push(xvid("c_trim", "Trimming", 0u64, 3000u64, "real_trim", 810u64, 1440u64, 96u64, keys_a))
+    real_clips.push(xvid("c_shelf", "Pottery shelves", 3000u64, 3000u64, "real_shelf", 810u64, 1440u64, 96u64, keys_b))
+    let tracks: Vec<Track> = [
+        video_track("t_real", "Real pottery footage", real_clips),
+        video_track("t_dim", "Dim", [dim_clip(dur, 0.42)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#ffb547", 0.60),
+            flash_clip("flash1", 2920u64, 220u64, "#f4f1ec", "#57e6ff", 0.55),
+        ]),
+        overlay_track("t_top_a", "Phase A tag", [text_clip("c_top_a", "Real pottery trimming", 120u64, 2700u64, "REAL POTTERY // TRIMMING", "#57e6ff", 0.0, -750.0, 0.8, fade_keys(2700u64, 2700u64, 0.0, -750.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_top_b", "Phase B tag", [text_clip("c_top_b", "Real pottery shelves", 3150u64, 2500u64, "REAL POTTERY // SHELVES", "#6ee7a8", 0.0, -750.0, 0.8, fade_keys(2500u64, 2500u64, 0.0, -750.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_big_a", "Trimmed by hand", [text_clip("c_big_a", "TRIMMED BY HAND", 150u64, 1750u64, "TRIMMED\nBY HAND.", "#f4f1ec", 0.0, -500.0, 2.2, slam_keys(1750u64, 0.0, -500.0, 2.2, 3.2))]),
+        overlay_track("t_big_b", "Glazed fired", [text_clip("c_big_b", "GLAZED & FIRED", 3180u64, 1780u64, "GLAZED\n& FIRED.", "#ffb547", 0.0, -500.0, 2.0, slam_keys(1780u64, 0.0, -500.0, 2.0, 3.0))]),
+        overlay_track("t_call_a1", "Callout trimmed", [text_clip("c_call_a1", "Callout trimmed", 450u64, 1700u64, "[ TRIMMED BY HAND ]", "#ffb547", 0.0, 140.0, 1.2, kinetic_keys(1700u64, 0.0, 140.0, 1.2, 0.0, 205.0, 0.95))]),
+        overlay_track("t_call_a2", "Callout ready glaze", [text_clip("c_call_a2", "Callout ready glaze", 1000u64, 1250u64, "[ READY TO GLAZE ]", "#57e6ff", 0.0, 240.0, 1.1, kinetic_keys(1250u64, 0.0, 240.0, 1.1, 0.0, 305.0, 0.9))]),
+        overlay_track("t_call_b1", "Callout glazed fired", [text_clip("c_call_b1", "Callout glazed fired", 3450u64, 1750u64, "[ GLAZED & FIRED ]", "#ffb547", 0.0, 140.0, 1.2, kinetic_keys(1750u64, 0.0, 140.0, 1.2, 0.0, 205.0, 0.95))]),
+        overlay_track("t_call_b2", "Callout small batch", [text_clip("c_call_b2", "Callout small batch", 3950u64, 1300u64, "[ SMALL BATCH ]", "#57e6ff", 0.0, 240.0, 1.1, kinetic_keys(1300u64, 0.0, 240.0, 1.1, 0.0, 305.0, 0.9))]),
+        overlay_track("t_sub_a", "Real hands real clay", [text_clip("c_sub_a", "REAL HANDS REAL CLAY", 600u64, 1800u64, "REAL HANDS. REAL CLAY.", "#6ee7a8", 0.0, 610.0, 1.0, fade_keys(1800u64, 1800u64, 0.0, 610.0, 1.0, 160u64, 160u64, 0.88))]),
+        overlay_track("t_sub_b", "Real story real content", [text_clip("c_sub_b", "REAL STORY REAL CONTENT", 3400u64, 1800u64, "REAL STORY. REAL CONTENT.", "#57e6ff", 0.0, 610.0, 0.85, fade_keys(1800u64, 1800u64, 0.0, 610.0, 0.85, 160u64, 160u64, 0.75))]),
+    ]
+    v_vert_project("XCut 5 - More Pottery", dur, "#040910", "#0c1a2b", move objs, move tracks)
+}
+
+/// 26-30 s: real mobile Stage screenshot, zoomed into the preview.
+fn xcut_mobile_stage() -> Project {
+    let dur = 4000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#57e6ff", "#ffb547", 0.28)
+    for o in move cc { objs.push(o) }
+    objs.push(v_fly(cam, "xms1", 300u64, 520u64, "#6ee7a8", 120.0, 120.0, 120.0, -160.0, 280.0, 1240.0, 420.0, 60.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "xms2", 2200u64, 500u64, "#ffb547", 100.0, 100.0, 30.0, 1240.0, 1620.0, -160.0, 1560.0, -50.0, 1.30, -1.5))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let keys: Vec<ClipKey> = [
+        v_zoom_key(0u64, 540.0, 960.0, 1.0),
+        v_zoom_key(250u64, 540.0, 960.0, 1.0),
+        v_zoom_key(900u64, 540.0, 500.0, 1.42),
+        v_zoom_key(1900u64, 540.0, 470.0, 1.56),
+        v_zoom_key(2700u64, 540.0, 520.0, 1.34),
+        v_zoom_key(3300u64, 540.0, 960.0, 1.0),
+        v_zoom_key(4000u64, 540.0, 960.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_shot", "Mobile stage screenshot", [ximg("c_stage", "Real mobile stage", 0u64, dur, "shot_mobile_stage", keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#57e6ff", 0.52),
+            flash_clip("flash1", 2020u64, 180u64, "#ffb547", "#ff2e51", 0.30),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real app mobile stage", 140u64, 3500u64, "REAL APP // MOBILE STAGE", "#ffb547", 0.0, -745.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -745.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_a", "10 minute edit", [text_clip("c_a", "10-MINUTE EDIT", 300u64, 1900u64, "10-MINUTE\nEDIT.", "#f4f1ec", 0.0, 500.0, 1.6, slam_keys(1900u64, 0.0, 500.0, 1.6, 2.4))]),
+        overlay_track("t_sub_a", "On your phone", [text_clip("c_sub_a", "ON YOUR PHONE", 700u64, 1300u64, "SHOT + EDITED ON YOUR PHONE", "#57e6ff", 0.0, 680.0, 0.8, fade_keys(1300u64, 1300u64, 0.0, 680.0, 0.8, 160u64, 160u64, 0.72))]),
+        overlay_track("t_b", "Callouts 3D", [text_clip("c_b", "CALLOUTS + 3D", 2200u64, 1500u64, "CALLOUTS + 3D", "#ffb547", 0.0, 500.0, 1.5, slam_keys(1500u64, 0.0, 500.0, 1.5, 2.3))]),
+        overlay_track("t_sub_b", "Ready to post", [text_clip("c_sub_b", "READY TO POST", 2450u64, 1250u64, "READY TO POST", "#6ee7a8", 0.0, 680.0, 1.0, fade_keys(1250u64, 1250u64, 0.0, 680.0, 1.0, 160u64, 160u64, 0.88))]),
+    ]
+    v_vert_project("XCut 6 - Mobile Stage Screenshot", dur, "#040910", "#0c1a2b", move objs, move tracks)
+}
+
+/// 30-34 s: real mobile Timeline screenshot, zoomed hard into the pottery clips.
+fn xcut_mobile_timeline() -> Project {
+    let dur = 4000u64
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ffb547", "#57e6ff", 0.28)
+    for o in move cc { objs.push(o) }
+    objs.push(v_fly(cam, "xmt1", 280u64, 500u64, "#57e6ff", 120.0, 120.0, 120.0, -160.0, 280.0, 1240.0, 420.0, 60.0, 1.24, 1.4))
+    objs.push(v_fly(cam, "xmt2", 1700u64, 500u64, "#ffb547", 100.0, 100.0, 30.0, 1240.0, 1640.0, -160.0, 1580.0, -50.0, 1.30, -1.5))
+    objs.push(v_fly(cam, "xmt3", 2800u64, 500u64, "#6ee7a8", 100.0, 100.0, 100.0, -160.0, 1620.0, 1240.0, 240.0, 60.0, 1.22, 1.5))
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let keys: Vec<ClipKey> = [
+        v_zoom_key(0u64, 540.0, 960.0, 1.0),
+        v_zoom_key(250u64, 540.0, 960.0, 1.0),
+        v_zoom_key(750u64, 470.0, 660.0, 1.45),
+        v_zoom_key(1700u64, 620.0, 650.0, 1.62),
+        v_zoom_key(2500u64, 480.0, 760.0, 1.78),
+        v_zoom_key(3200u64, 520.0, 740.0, 1.66),
+        v_zoom_key(3700u64, 540.0, 740.0, 1.6),
+        v_zoom_key(4000u64, 540.0, 740.0, 1.6),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_shot", "Mobile timeline screenshot", [ximg("c_tl", "Real mobile timeline", 0u64, dur, "shot_mobile_timeline", keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash0", 140u64, 240u64, "#f4f1ec", "#ffb547", 0.52),
+            flash_clip("flash1", 1820u64, 180u64, "#ffb547", "#ff2e51", 0.30),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Real footage on timeline", 100u64, 3500u64, "REAL FOOTAGE ON THE TIMELINE", "#57e6ff", 0.0, -745.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -745.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_a", "Zoom into edit", [text_clip("c_a", "ZOOM INTO THE EDIT", 250u64, 1600u64, "ZOOM INTO\nTHE EDIT.", "#f4f1ec", 0.0, 500.0, 1.6, slam_keys(1600u64, 0.0, 500.0, 1.6, 2.4))]),
+        overlay_track("t_b", "Add split scrub", [text_clip("c_b", "ADD SPLIT SCRUB", 1900u64, 1700u64, "ADD. SPLIT.\nSCRUB.", "#ffb547", 0.0, 500.0, 1.6, slam_keys(1700u64, 0.0, 500.0, 1.6, 2.4))]),
+        overlay_track("t_sa", "Actual pottery clips", [text_clip("c_sa", "ACTUAL POTTERY CLIPS", 800u64, 1800u64, "ACTUAL POTTERY CLIPS", "#6ee7a8", 0.0, 680.0, 1.0, fade_keys(1800u64, 1800u64, 0.0, 680.0, 1.0, 160u64, 160u64, 0.88))]),
+        overlay_track("t_sb", "Callouts 3D on top", [text_clip("c_sb", "CALLOUTS 3D ON TOP", 2300u64, 1400u64, "CALLOUTS + 3D ON TOP", "#57e6ff", 0.0, 680.0, 1.0, fade_keys(1400u64, 1400u64, 0.0, 680.0, 1.0, 160u64, 160u64, 0.88))]),
+    ]
+    v_vert_project("XCut 7 - Mobile Timeline Zoom", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+/// 34-40 s: vertical end card — repo shared at the end.
+fn xcut_end() -> Project {
+    let dur = 6000u64
+    let cam = v_cam()
+    let objs = v_end_objects(dur, 0.25)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_bg", "Backdrop", [image_clip("c_bg", "Cyan backdrop", 0u64, dur, "v_backdrop_cyan", [
+            kc(0u64, 0.0, 24.0, 1.01, -0.6, 1.0),
+            kc(6000u64, 0.0, -24.0, 1.01, 0.6, 1.0),
+        ])]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#57e6ff", 0.68),
+            flash_clip("flash_b", 3960u64, 260u64, "#ffb547", "#ff2e51", 0.52),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Share the repo", 350u64, 3500u64, "SHARE THE REPO // OPEN SOURCE", "#6ee7a8", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
+        overlay_track("t_title", "HEMOCUT", [text_clip("c_brand", "HEMOCUT", 180u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -560.0, 2.6, slam_keys(3700u64, 0.0, -560.0, 2.6, 3.8))]),
+        overlay_track("t_tag", "Content factory", [text_clip("c_tag", "Content factory", 600u64, 3200u64, "CONTENT FACTORY", "#ffb547", 0.0, 480.0, 1.5, kinetic_keys(3200u64, 0.0, 480.0, 1.5, 0.0, 560.0, 1.2))]),
+        overlay_track("t_sub", "Edit in 10", [text_clip("c_sub", "Edit any video in 10 minutes", 900u64, 2900u64, "EDIT ANY VIDEO IN 10 MINUTES", "#57e6ff", 0.0, 560.0, 0.8, fade_keys(2900u64, 2900u64, 0.0, 560.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_share", "Share the repo", [text_clip("c_share", "Share the repo", 1300u64, 2500u64, "SHARE THE REPO", "#6ee7a8", 0.0, 640.0, 1.1, fade_keys(2500u64, 2500u64, 0.0, 640.0, 1.1, 180u64, 180u64, 0.96))]),
+        overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 1800u64, 2000u64, "github.com/\njesseakc/hemocut", "#f4f1ec", 0.0, 730.0, 1.05, kinetic_keys(2000u64, 0.0, 730.0, 1.05, 0.0, 800.0, 0.9))]),
+    ]
+    v_vert_project("XCut 8 - End Card", dur, "#050710", "#0f182a", move objs, move tracks)
+}
+
+pub fn build_xcut(out_dir: str, assets_dir: str, footage_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { Error } {
+    let media_dir = "$out_dir/media"
+    let shots_dir = "$out_dir/shots"
+    mkdirs(media_dir)?
+    mkdirs(shots_dir)?
+
+    std.sys.Stdio.eprintln("factory: compositing vertical X-cut assets...")
+    make_vert_backdrop(media_dir, "v_backdrop_cyan", 1u64)?
+    make_vert_screenshot(assets_dir, footage_dir, media_dir, "shot_mobile_stage", "mobile-pottery-stage.webp")?
+    make_vert_screenshot(assets_dir, footage_dir, media_dir, "shot_mobile_timeline", "mobile-pottery-timeline.webp")?
+    std.sys.Stdio.eprintln("factory: compositing real app recording into vertical stage sequences in Blood...")
+    make_app_stage_sequence("$out_dir/rawfootage", media_dir, "app_full", "app_full", 144u64, 960u64, 600u64, 1u64, "#57e6ff", 540.0, 880.0)?
+    make_app_stage_sequence("$out_dir/rawfootage", media_dir, "app_timeline", "app_timeline", 129u64, 1040u64, 329u64, 2u64, "#ffb547", 540.0, 880.0)?
+
+    std.sys.Stdio.eprintln("factory: writing 8 vertical X-cut shot projects...")
+    write_shot(shots_dir, "01_hook", 4000u64, xcut_hook())?
+    write_shot(shots_dir, "02_clay", 4000u64, xcut_clay())?
+    write_shot(shots_dir, "03_timeline", 6000u64, xcut_timeline())?
+    write_shot(shots_dir, "04_realedit", 6000u64, xcut_real_edit())?
+    write_shot(shots_dir, "05_pottery", 6000u64, xcut_pottery())?
+    write_shot(shots_dir, "06_mobile", 4000u64, xcut_mobile_stage())?
+    write_shot(shots_dir, "07_mobiletl", 4000u64, xcut_mobile_timeline())?
+    write_shot(shots_dir, "08_end", 6000u64, xcut_end())?
+
+    let plan = "id\tdur_ms\tfps\twidth\theight\tproject\tvideo\n"
+    plan.push("01_hook\t4000\t30\t1080\t1920\tshots/01_hook.json\tshots/01_hook.mp4\n")
+    plan.push("02_clay\t4000\t30\t1080\t1920\tshots/02_clay.json\tshots/02_clay.mp4\n")
+    plan.push("03_timeline\t6000\t30\t1080\t1920\tshots/03_timeline.json\tshots/03_timeline.mp4\n")
+    plan.push("04_realedit\t6000\t30\t1080\t1920\tshots/04_realedit.json\tshots/04_realedit.mp4\n")
+    plan.push("05_pottery\t6000\t30\t1080\t1920\tshots/05_pottery.json\tshots/05_pottery.mp4\n")
+    plan.push("06_mobile\t4000\t30\t1080\t1920\tshots/06_mobile.json\tshots/06_mobile.mp4\n")
+    plan.push("07_mobiletl\t4000\t30\t1080\t1920\tshots/07_mobiletl.json\tshots/07_mobiletl.mp4\n")
+    plan.push("08_end\t6000\t30\t1080\t1920\tshots/08_end.json\tshots/08_end.mp4\n")
+    write_bytes("$out_dir/plan.tsv", std.bytes.of_str(plan))?
+    let brief = "# Hemocut Content Factory - vertical X cut\n\nFormat: 1080x1920, 30 fps, 40 s, 120 BPM, 8 shots, H.264 + AAC\nEngine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\nShots: 01 Real Footage Hook | 02 Clay 3D over Wheel | 03 Real App Timeline Edits (zoomed) | 04 Real App Recording (watch edits) | 05 More Pottery (trim + shelves) | 06 Mobile Stage Screenshot (zoomed) | 07 Mobile Timeline Screenshot (zoomed) | 08 End Card (share the repo)\n"
+    write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(brief))?
+    std.sys.Stdio.eprintln("factory: synthesizing 40 s soundtrack in Blood...")
+    write_soundtrack("$out_dir/soundtrack.wav", 40_000u64)?
+    std.sys.Stdio.eprintln("factory: 10 media sets/sequences, 8 shots, 40 s soundtrack, 1200 frames @ 30 fps ready in $out_dir")
+}

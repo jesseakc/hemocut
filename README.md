@@ -61,70 +61,62 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 
 **[▶ Watch / download `hemocut-android-promo-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v2/hemocut-android-promo-1080p.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v2).
 
-### Third trailer — "CONTENT FACTORY" + 3x/day short-form drops
+### Content Factory + 3x/day vertical drops — all X videos are 1080×1920
 
-[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v6)
+[![Hemocut Content Factory vertical X cut poster](docs/assets/hemocut-content-factory-vertical-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v7)
 
-**"CONTENT FACTORY"** is the action cut, made for creators and agencies who
-want to post 3× a day — and to show how an entire video gets edited in
-**10 minutes** from real footage:
+The X campaign is now **all vertical 1080×1920**: the 40 s X cut below plus the
+three 12 s short-form drops further down. The 1920×1080 `--promo content` cut
+remains as the landscape archive.
 
-- **Real human footage** — four pottery clips staged as portrait footage cards
-  on a 3D stage with flying cubes, callouts and kinetic type: potter showing a
-  glazed vase (hook), then a 3-clip pottery montage of hands throwing on the
-  wheel, hands trimming a pot, and shelves of finished pottery
-  (`factory/footage/real/`). No footage of anyone who asked not to be on
-  camera is included.
-- **New title font** — Press Start 2P (SIL OFL 1.1) rasterized onto its native
-  8×8 grid replaces the old IBM VGA pixel font across the Blood engine and
-  preview (new arcade/blocky titles in the trailer, shorts and app).
-- **10-minute edit highlight** — `YOUR FOOTAGE → YOUR STORY → 10 MINUTE EDIT`,
-  `EDIT ANY VIDEO IN 10 MINUTES`, `READY TO POST IN 10 MINUTES`.
-- **More timeline + AI ease** — a longer timeline zoom with 3D cursor clicks,
-  **3D keyframe diamonds popping on the real timeline**, the OpenCode Director
-  `TAP APPLY.` tap → applied project → **10-MINUTE EDIT**, plus preview
-  callouts `[ CALLOUT: FRESH CLAY ]` / `[ 3D ASSET: CLAY H ]` and
-  `CALLOUTS + 3D ASSETS // AUTO-ADDED`.
-- **Zoomed UI interactions, animated in Blood** — a 3D diamond cursor glides
-  over the real Hemocut UI and clicks, amber click bursts fire, and **3D
-  keyframe diamonds pop on the real timeline** while the camera zooms in.
-- **Real flows** — zoom to **Apply plan** → applied by Blood; **Media
-  Favorites** over the fresh starred-library screenshots (`Star It.` → `Filter
-  It.`); click **Export** → zoom into the 4K60 render modal.
-- **Dynamic 3D stage + flying objects** — the desktop screenshot floats as a
-  hero screen on a lit 3D stage with pillars, runway, orbiting cubes and camera
-  tilt/punch-ins; bright 3D cubes, bars and diamonds fly in and out over the
-  stage and over every zoomed UI shot.
-- **Clay 3D being molded** — lumpy terracotta clay chunks knead and squash
-  under two 3D press plates with amber lips, then spring up into a chunky clay
-  **H** mark while cubes burst out of the mold; clay also appears in two of the
-  vertical shorts.
-- **Real-pottery showcase (20–26 s)** — three 2-second clips on stage:
-  wheel (`[ HAND-THROWN ]`, `[ SMALL BATCH ]`), trimming (`[ TRIMMED BY HAND ]`,
-  `[ READY TO GLAZE ]`), and shelves (`[ GLAZED & FIRED ]`, `[ 3D ASSET: CLAY H ]`)
-  with flying 3D objects over each clip.
-- **Content factory copy** — `3 POSTS A DAY`, `SHORT FORM VIDEO`,
-  `ONE TIMELINE // POST EVERYWHERE`, and an end card that **shares the repo**:
-  `github.com/jesseakc/hemocut`.
+**"CONTENT FACTORY — X cut"** (40 s, 1080×1920, 30 fps, built in Blood):
+
+- **Real edits happening in the actual app** — a real screen recording of the
+  Hemocut studio editing the pottery project (scrubbing real clips, typing a
+  `HAND-THROWN` callout with keyframes, adding a 3D box, splitting a clip,
+  scrubbing to shelves) is composited in Blood into vertical stage sequences
+  and **zoomed up to 2.6×** on the timeline strip and 1.5× on the full app.
+  See [`factory/footage/app/README.md`](factory/footage/app/README.md).
+- **Actual pottery footage on the timeline** — real clips with thumbnails on
+  the Footage track, a real Callouts track, Title keyframes and the 3D layer
+  appear in real 1080×1920 app captures:
+  [`mobile-pottery-stage.webp`](docs/assets/mobile-pottery-stage.webp),
+  [`mobile-pottery-timeline.webp`](docs/assets/mobile-pottery-timeline.webp),
+  [`desktop-pottery-timeline.webp`](docs/assets/desktop-pottery-timeline.webp).
+  The mobile Timeline screenshot is zoomed **1.78×**; the mobile Stage
+  screenshot **1.56×**.
+- **More pottery clips** — potter showing a glazed vase → real hands on the
+  wheel + clay **H** press → wheel/trim/shelf timeline montage → hands trimming
+  → finished pottery shelves. Clips were hand-reviewed: **no footage of Alicia**
+  or anyone who asked not to be on camera.
+- **Callouts + 3D assets + flying objects** — `[ REAL POTTERY ]`,
+  `[ SMALL BATCH ]`, `[ TRIMMED BY HAND ]`, `[ READY TO GLAZE ]`,
+  `[ GLAZED & FIRED ]`, clay H press, clay/3D cubes flying in and out, and
+  `github.com/jesseakc/hemocut` shared at the end.
+- **New title font** — Press Start 2P (SIL OFL 1.1) rasterized to its native
+  8×8 grid across engine + preview.
+- **Fixed live preview media bug** — `render.js` cached the `Image` instead of
+  the cache entry, so uploaded footage never drew in the browser preview. Fixed
+  (preview parity restored) and `sw.js` cache bumped to v6.
 
 ```sh
-bash factory/build.sh --promo content   # → factory/out/hemocut-content-factory.mp4
+bash factory/build.sh --promo xcut   # → factory/out/hemocut-content-factory-vertical.mp4
 ```
 
-**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v6/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
+**[▶ Watch / download `hemocut-content-factory-vertical-1080x1920.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v7/hemocut-content-factory-vertical-1080x1920.mp4)** (32 MB, 40 s, 1080×1920) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v7).
 
 **Short-form drops (post 3× a day):** three 12-second **vertical 1080×1920**
 videos built in Blood — Content Factory, Media Favorites, Android Edit Bay —
-now with **real pottery footage full-bleed** in drops 1 and 3 (wheel + trim in
-drop 1; potter showing a vase + finished pottery shelves in drop 3), flying 3D
-objects in every shot, and a clay **H** molded under press plates in drops 1 and 3; each with its own poster and
-captions/calendar in [`factory/SHORTS.md`](factory/SHORTS.md):
+with real pottery footage full-bleed in drops 1 and 3 (wheel + trim; potter +
+shelves), flying 3D objects, clay H press and new Press Start 2P titles; each
+with its own poster and captions/calendar in
+[`factory/SHORTS.md`](factory/SHORTS.md):
 
 ```sh
 bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
 ```
 
-**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v4)** · [posting calendar + caption bank](factory/SHORTS.md).
+**[▶ Shorts release `shorts-v4`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v4)** · [posting calendar + caption bank](factory/SHORTS.md).
 
 ## What it does today
 
@@ -245,11 +237,12 @@ factory/                Blood package "hemocut_factory": promo trailer factory
   canvas.blood, media.blood  screenshot cards, phones, shadows, backdrops
   promo.blood            8 shot projects: 3D choreography + titles + timing
   android.blood          second trailer: ANDROID EDIT BAY (Blood + OpenCode + Favorites)
-  content.blood          third trailer: CONTENT FACTORY (real footage + UI zooms + timeline + clay)
-  shorts.blood           vertical 1080x1920 short-form drops (short1|short2|short3)
+  content.blood          landscape CONTENT FACTORY master (real footage + UI zooms + clay)
+  shorts.blood           vertical shorts + 40 s vertical X cut (--promo xcut)
   build-shorts.sh        3x/day vertical drops -> factory/out/shorts/*.mp4
   SHORTS.md              3x/day posting calendar, caption bank and alt text
   footage/real/          muted vertical real-footage drops + README
+  footage/app/           real Hemocut app edit screen recording + README
   audio.blood            original 120 BPM synthwave soundtrack synthesizer
   build.sh               factory -> engine render-seq -> ffmpeg pipeline
   PROMPT.md, README.md   creative brief, shot list, remix prompts, guide

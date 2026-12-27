@@ -546,3 +546,77 @@ pub fn make_real_stage_sequence(
         }
     }
 }
+
+/// Generic vertical (1080x1920) stage sequence: raw frames of size raw_w x raw_h
+/// composited inside a glowing rounded bezel at (cx, cy) on a vivid backdrop.
+/// Used for real app screen-recordings (full UI and cropped timeline strip).
+pub fn make_app_stage_sequence(
+    raw_root: str,
+    media_dir: str,
+    id: str,
+    src_name: str,
+    frames: u64,
+    raw_w: u64,
+    raw_h: u64,
+    variant: u64,
+    accent_hex: str,
+    cx: f64,
+    cy: f64,
+) needs { std.sys.Fs } fails { Error } {
+    let w = VW
+    let h = VH
+    let bg = Vec.filled<u8>(w * h * 4u64, 0u8)
+    fill_vivid_backdrop(mut bg, w, h, variant)
+    let accent = col(accent_hex)
+    let hw = raw_w.to_f64() * 0.5
+    let hh = raw_h.to_f64() * 0.5
+    fill_round_rect(mut bg, w, h, cx, cy, hw + 34.0, hh + 34.0, 36.0, accent, 0.07)
+    fill_round_rect(mut bg, w, h, cx, cy, hw + 24.0, hh + 24.0, 30.0, accent, 0.15)
+    fill_round_rect(mut bg, w, h, cx, cy, hw + 15.0, hh + 15.0, 26.0, accent, 0.95)
+    fill_round_rect(mut bg, w, h, cx, cy, hw + 6.0, hh + 6.0, 18.0, rgb(14u8, 14u8, 23u8), 1.0)
+
+    let dir = "$media_dir/$id"
+    try { std.sys.Fs.make_dir_all(dir)? } catch {
+        _ => fail Error.Msg { detail: "could not create media directory $dir" }
+    }
+    let left = cx.to_u64() - raw_w / 2u64
+    let top = cy.to_u64() - raw_h / 2u64
+    for f in 0..frames {
+        let src_path = "$raw_root/$src_name/${frame5(f)}.rgba"
+        let raw = try { std.sys.Fs.read(src_path)? } catch {
+            std.sys.IoError { .. } => fail Error.Msg { detail: "missing raw app frame $src_path" }
+        }
+        if raw.len() < raw_w * raw_h * 4u64 {
+            fail Error.Msg { detail: "raw app frame $src_path is short" }
+        }
+        let out = bg.clone()
+        for y in 0..raw_h {
+            let src_row = y * raw_w * 4u64
+            let dst_row = ((top + y) * w + left) * 4u64
+            for b in 0..(raw_w * 4u64) {
+                out[dst_row + b] = raw[src_row + b]
+            }
+        }
+        let out_path = "$dir/${frame5(f)}.rgba"
+        try { std.sys.Fs.write(out_path, out)? } catch {
+            std.sys.IoError { .. } => fail Error.Msg { detail: "could not write app stage frame $out_path" }
+        }
+    }
+}
+
+/// Convert a 1080x1920 screenshot (webp/png) into a full-frame media asset.
+pub fn make_vert_screenshot(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, VW.to_u32(), VH.to_u32())?
+    let len = VW * VH * 4u64
+    let buf = Vec.with_capacity<u8>(len)
+    for i in 0..len {
+        buf.push(img.pixels[i])
+    }
+    write_rgba(media_dir, id, buf)?
+}

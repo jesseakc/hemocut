@@ -7,16 +7,18 @@
 #   3. ffmpeg only encodes codec I/O, concatenates the shots, and muxes audio.
 #
 # Usage:
-#   bash factory/build.sh [--promo promo|android|content] [--rebuild]
+#   bash factory/build.sh [--promo promo|android|content|xcut] [--rebuild]
 #
 #   promo   CUT THE NIGHT launch trailer
 #   android ANDROID EDIT BAY: Blood + OpenCode + Media Favorites
 #   content CONTENT FACTORY: UI zooms, 3D stage, 3 posts a day
+#   xcut    40 s vertical 1080x1920 X cut: real footage + real app edits
 #
 # Output:
 #   promo   -> factory/out/hemocut-promo.mp4 + hemocut-promo-poster.png
 #   android -> factory/out/hemocut-android-promo.mp4 + hemocut-android-promo-poster.png
 #   content -> factory/out/hemocut-content-factory.mp4 + hemocut-content-factory-poster.png
+#   xcut    -> factory/out/hemocut-content-factory-vertical.mp4 + -poster.png
 #
 # Optional env:
 #   PROMO_OUT_DIR, PROMO_BUILD_DIR, FFMPEG, JOBS
@@ -37,7 +39,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) echo "hemocut-factory: unknown option '$1'" >&2; exit 2 ;;
@@ -70,8 +72,16 @@ case "$PROMO" in
         TITLE_META="Hemocut - CONTENT FACTORY"
         POSTER_SS="38.8"
         ;;
+    xcut)
+        DEFAULT_OUT="$ROOT/factory/out"
+        DEFAULT_BUILD="$ROOT/factory/build-xcut"
+        FINAL_NAME="hemocut-content-factory-vertical.mp4"
+        POSTER_NAME="hemocut-content-factory-vertical-poster.png"
+        TITLE_META="Hemocut - CONTENT FACTORY (Vertical X Cut)"
+        POSTER_SS="38.8"
+        ;;
     *)
-        echo "hemocut-factory: unknown promo '$PROMO' (expected promo, android or content)" >&2
+        echo "hemocut-factory: unknown promo '$PROMO' (expected promo, android, content or xcut)" >&2
         exit 2
         ;;
 esac
@@ -132,6 +142,30 @@ if [ "$PROMO" = "content" ]; then
             -vf "fps=24,scale=504:896" -frames:v "$frames" -f rawvideo -pix_fmt rgba - \
             | split -b $((504 * 896 * 4)) -d -a 5 --additional-suffix=.rgba - "$out/"
     done
+elif [ "$PROMO" = "xcut" ]; then
+    echo "==> Extracting real footage + real app recording frames (ffmpeg codec I/O)"
+    for name in real_man real_wheel real_trim real_shelf; do
+        src="$ROOT/factory/footage/real/$name.mp4"
+        [ -f "$src" ] || { echo "error: missing real footage $src" >&2; exit 1; }
+        out="$BUILD_DIR/media/$name"
+        mkdir -p "$out"
+        rm -f "$out"/*.rgba
+        "$FFMPEG" -hide_banner -loglevel error -y -i "$src" \
+            -vf "fps=24,scale=810:1440" -frames:v 96 -f rawvideo -pix_fmt rgba - \
+            | split -b $((810 * 1440 * 4)) -d -a 5 --additional-suffix=.rgba - "$out/"
+    done
+    app="$ROOT/factory/footage/app/real_app_edit.mp4"
+    [ -f "$app" ] || { echo "error: missing real app recording $app" >&2; exit 1; }
+    out="$BUILD_DIR/rawfootage/app_full"
+    mkdir -p "$out"; rm -f "$out"/*.rgba
+    "$FFMPEG" -hide_banner -loglevel error -y -ss 7.5 -t 6 -i "$app" \
+        -vf "fps=24,scale=960:600" -frames:v 144 -f rawvideo -pix_fmt rgba - \
+        | split -b $((960 * 600 * 4)) -d -a 5 --additional-suffix=.rgba - "$out/"
+    out="$BUILD_DIR/rawfootage/app_timeline"
+    mkdir -p "$out"; rm -f "$out"/*.rgba
+    "$FFMPEG" -hide_banner -loglevel error -y -ss 10.2 -t 6 -i "$app" \
+        -vf "fps=24,crop=995:315:20:570,scale=1040:329" -frames:v 129 -f rawvideo -pix_fmt rgba - \
+        | split -b $((1040 * 329 * 4)) -d -a 5 --additional-suffix=.rgba - "$out/"
 fi
 
 echo "==> Generating footage, shot projects, and soundtrack in Blood"
@@ -173,26 +207,21 @@ for p in "${pids[@]}"; do
 done
 
 echo "==> Concatenating shots and muxing the Blood soundtrack"
-# Final master: single re-encode from the per-shot renders through concat so the
-# timeline has clean CFR timestamps with no B-frames. H.264 Main@4.0 yuv420p +
+# Final master: concat demuxer over the per-shot renders, then a single clean
+# re-encode so timestamps are CFR with no B-frames. H.264 Main@4.0 yuv420p +
 # AAC-LC stereo + faststart plays in browsers, iOS/Android, QuickTime, VLC, etc.
-inputs=()
-filter=""
-n=0
+: > "$BUILD_DIR/concat.txt"
 while IFS=$'\t' read -r id dur fps w h proj vid; do
     [ "$id" = "id" ] && continue
-    inputs+=(-i "$BUILD_DIR/renders/$id.mp4")
-    filter="${filter}[$n:v:0]"
-    n=$((n + 1))
+    printf "file '%s'\n" "$BUILD_DIR/renders/$id.mp4" >> "$BUILD_DIR/concat.txt"
 done < "$BUILD_DIR/plan.tsv"
-filter="${filter}concat=n=$n:v=1:a=0[v]"
-inputs+=(-i "$BUILD_DIR/soundtrack.wav")
 
 FINAL="$OUT_DIR/$FINAL_NAME"
 "$FFMPEG" -hide_banner -loglevel error -y \
-    "${inputs[@]}" \
-    -filter_complex "$filter" \
-    -map "[v]" -map "$n:a:0" \
+    -f concat -safe 0 -i "$BUILD_DIR/concat.txt" \
+    -i "$BUILD_DIR/soundtrack.wav" \
+    -map 0:v:0 -map 1:a:0 \
+    -vf "fps=30,format=yuv420p" \
     -c:v libx264 -preset medium -crf 18 -profile:v main -level 4.0 \
     -pix_fmt yuv420p -r 30 -fps_mode cfr -g 60 -bf 0 -tag:v avc1 \
     -af "loudnorm=I=-14:TP=-1.0:LRA=9,aresample=48000" -c:a aac -b:a 192k -ar 48000 -ac 2 \

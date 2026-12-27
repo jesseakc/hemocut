@@ -36,8 +36,11 @@ Output:
 - `--promo promo` (default): `factory/out/hemocut-promo.mp4` + `hemocut-promo-poster.png`
 - `--promo android`: `factory/out/hemocut-android-promo.mp4` + `hemocut-android-promo-poster.png`
 - `--promo content`: `factory/out/hemocut-content-factory.mp4` + `hemocut-content-factory-poster.png`
+- `--promo xcut`: `factory/out/hemocut-content-factory-vertical.mp4` + `hemocut-content-factory-vertical-poster.png` (vertical 1080×1920 X cut with real app edit recording, real pottery timeline screenshots and heavy zooms)
 - `bash factory/build-shorts.sh`: `factory/out/shorts/short-01-content-factory.mp4`,
   `short-02-media-favorites.mp4`, `short-03-android-edit-bay.mp4` (+ posters)
+- `--promo xcut`: `factory/out/hemocut-content-factory-vertical.mp4` +
+  `hemocut-content-factory-vertical-poster.png` (40 s, 1080×1920 X cut)
 
 Landscape masters are 1920×1080, 30 fps, 40 s, H.264 Main@4.0 / AAC-LC, ~24 MB.
 Vertical shorts are 1080×1920, 30 fps, 12 s, H.264 Main@4.2 / AAC-LC, ~9–11 MB.
@@ -55,6 +58,14 @@ straight into the short's media root (wheel + trim for drop 1, potter + shelves
 for drop 3) for full-bleed footage. Engine projects reference these with
 `video_clip_sized` (`kit.blood`); ffmpeg is codec I/O only.
 
+The vertical X cut (`--promo xcut`, `build_xcut` in `shorts.blood`) also uses
+`factory/footage/app/real_app_edit.mp4` — a real screen recording of the Hemocut
+studio editing the pottery project. `build.sh --promo xcut` extracts raw frames
+for the full app card (960×600) and a timeline-only crop (1040×329), and
+`make_app_stage_sequence` composites both into 1080×1920 vertical stage
+sequences in Blood; shots 3–4 zoom the timeline up to 2.6×. Shots 6–7 use the
+real 1080×1920 mobile app screenshots (`docs/assets/mobile-pottery-*.webp`).
+
 ## Requirements
 
 - Blood `0.0.23` (`blood` on `PATH` or `~/.blood/bin/blood`) and Clang 16+
@@ -70,7 +81,8 @@ The factory package depends only on Blood's first-party `image` package
 ```sh
 bash factory/build.sh                    # CUT THE NIGHT (uses existing bin/ binaries if present)
 bash factory/build.sh --promo android    # ANDROID EDIT BAY
-bash factory/build.sh --promo content    # CONTENT FACTORY
+bash factory/build.sh --promo content    # CONTENT FACTORY (16:9 archive master)
+bash factory/build.sh --promo xcut       # CONTENT FACTORY X cut (40 s, 1080x1920)
 bash factory/build-shorts.sh             # 3x/day vertical shorts (1080x1920)
 bash factory/build.sh --rebuild          # rebuilds bin/hemocut-engine and bin/hemocut-factory
 ```

@@ -16,5 +16,6 @@ __pycache__/
 factory/build/
 factory/build-android/
 factory/build-content/
+factory/build-xcut/
 factory/build-shorts/
 factory/out/

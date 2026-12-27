@@ -15,7 +15,7 @@
 > crimson `#c8102e`, rose `#ff5c76`, amber `#ffb547`, cyan `#57e6ff`, violet
 > `#8b6cff`, green `#6ee7a8`, paper white `#f4f1ec`.
 >
-> **Typography:** the public-domain 8×8 pixel font from Hemocut's engine,
+> **Typography:** the **Press Start 2P** (SIL OFL 1.1) 8×8 bitmap font rasterized into Hemocut's engine,
 > uppercase, large and loud. Titles slam in with scale overshoot and fade
 > out; captions pop in with a soft 18 px rise. Never use more than two lines
 > of copy on screen at once.
@@ -198,6 +198,18 @@ bash factory/build.sh --promo android
 | 6 | 26–30 s | `CONTENT FACTORY // SHIPPED DAILY` / `3 POSTS A DAY` → `CONTENT FACTORY` / `SHORT FORM VIDEO // EVERY DAY` → `ONE TIMELINE // POST EVERYWHERE` | Three-phone stage trio with orbit cubes + 3D sparkle; dynamic zoom/rotation; beat flash mid-shot |
 | 7 | 30–34 s | `DROP. CUT. EXPORT.` / `4K60 EXPORT` then `BLOOD RENDERS // FFMPEG ENCODES` / `RENDER & GO.` | Zoom to Export button, 3D cursor clicks; mid wipe to 4K60 render modal, zoom in, cursor clicks Render & export |
 | 8 | 34–40 s | `HEMOCUT` / `CONTENT FACTORY` / `EDIT ANY VIDEO IN 10 MINUTES` / `github.com/jesseakc/hemocut` / top `SHARE THE REPO // OPEN SOURCE // MIT` | H mark + inner/outer orbit rings + pillars; double impact flashes; URL slams in on the 38 s hit |
+
+## Vertical X cut (`--promo xcut`)
+
+Vertical **1080×1920, 40 s, 8 shots** for X posts: real potter footage hook →
+clay H press over wheel footage → **real Hemocut app timeline recording zoomed
+up to 2.6×** while real edits happen (callout typed, 3D box added, clip split,
+playhead scrubbed) → full app recording zoomed 1.5× → trim + shelves pottery
+full-bleed → real mobile Stage screenshot zoomed 1.56× → real mobile Timeline
+screenshot zoomed 1.78× showing actual pottery clips, callout track, title
+keyframes and 3D layer → repo end card. All titles/callouts/3D cubes/flying
+objects/beats are engine-rendered Blood frames; the app recording and screenshots
+are media sources (`factory/footage/app/README.md`).
 
 ## Short-form drops (`short1|short2|short3`)
 

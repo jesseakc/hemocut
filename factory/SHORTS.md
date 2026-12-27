@@ -12,7 +12,11 @@ cards, screenshot plates and 3D objects are composited in Blood.
 | 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | Real pottery footage full-bleed: potter showing a glazed vase, then shelves of finished pottery: `ANDROID` → `EDIT BAY` → `10-MINUTE EDIT` / `BLOOD + OPENCODE + 3D`; `MAKE IT MOVE.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
 
 Each short also ships a poster at `factory/out/shorts/<name>-poster.png`
-(10.6 s, end card with the repo URL). Landscape companion:
+(10.6 s, end card with the repo URL). X companion: the 40 s vertical X cut
+`bash factory/build.sh --promo xcut` → `factory/out/hemocut-content-factory-vertical.mp4`
+(1080×1920) with the real Hemocut app edit recording, zoomed timeline
+screenshots and pottery footage. The 1920×1080 `--promo content` master is kept
+as the landscape archive. Landscape companion:
 `factory/out/hemocut-content-factory.mp4` (40 s, 1920×1080).
 
 ## Build
