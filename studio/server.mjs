@@ -530,6 +530,14 @@ export function createApp(options = {}) {
       return handleUpload(req, res, m[1], url)
     }
 
+    m = /^\/api\/projects\/([^/]+)\/media\/([^/]+)$/.exec(path)
+    if (m && method === 'PATCH') {
+      const body = await readJson(req, 16 * 1024)
+      if (typeof body.favorite !== 'boolean') throw new HttpError(400, 'Body must include a boolean favorite field')
+      const media = store.setMediaFavorite(m[1], m[2], body.favorite)
+      return sendJson(res, 200, { media })
+    }
+
     m = /^\/api\/projects\/([^/]+)\/media\/([^/]+)\/([^/]+)$/.exec(path)
     if (m && method === 'GET') {
       const [, id, mid, file] = m

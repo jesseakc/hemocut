@@ -196,3 +196,67 @@ pub fn make_desktop_card(
 ) needs { std.sys.Fs } fails { Error } {
     make_desktop(assets_dir, footage_dir, media_dir, id, name, variant, 1312u32, 820u32, 960.0, 566.0, accent_hex)?
 }
+
+// ---------------------------------------------------------------------------
+// Android edit-bay trailer assets: Media Favorites panel
+// ---------------------------------------------------------------------------
+
+priv fn draw_star_badge(mut buf: Vec<u8>, w: u64, h: u64, cx: f64, cy: f64, r: f64) {
+    let amber = col("#ffb547")
+    let ink = col("#0d0a13")
+    // Soft halo around the badge.
+    for k in 0..4u64 {
+        let rr = r + 15.0 - k.to_f64() * 3.5
+        fill_round_rect(mut buf, w, h, cx, cy, rr, rr, rr, amber, 0.06)
+    }
+    fill_round_rect(mut buf, w, h, cx, cy, r + 3.0, r + 3.0, r + 3.0, amber, 0.95)
+    fill_round_rect(mut buf, w, h, cx, cy, r, r, r, ink, 1.0)
+    fill_star(mut buf, w, h, cx, cy + 1.5, r * 0.72, r * 0.31, amber, 1.0)
+}
+
+priv fn paint_tile(
+    mut buf: Vec<u8>,
+    assets_dir: str,
+    footage_dir: str,
+    name: str,
+    cx: f64,
+    cy: f64,
+    accent_hex: str,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, 340u32, 191u32)?
+    paint_card(mut buf, MEDIA_W, MEDIA_H, img, cx, cy, 14.0, 2.0, rgb(36u8, 31u8, 52u8), col(accent_hex), 0.42, 0.22)
+}
+
+/// Media library panel with six real screenshot tiles and glowing amber star
+/// badges — the visual hero for the Media Favorites feature shot.
+pub fn make_favorites_panel(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+) needs { std.sys.Fs } fails { Error } {
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    let amber = col("#ffb547")
+    let ink = rgb(10u8, 9u8, 15u8)
+    // Glow, amber border, ink glass panel.
+    fill_round_rect(mut buf, MEDIA_W, MEDIA_H, 960.0, 612.0, 696.0, 360.0, 46.0, amber, 0.06)
+    fill_round_rect(mut buf, MEDIA_W, MEDIA_H, 960.0, 612.0, 676.0, 344.0, 40.0, amber, 0.08)
+    fill_round_rect(mut buf, MEDIA_W, MEDIA_H, 960.0, 612.0, 652.0, 322.0, 32.0, amber, 0.80)
+    fill_round_rect(mut buf, MEDIA_W, MEDIA_H, 960.0, 612.0, 646.0, 316.0, 27.0, ink, 0.95)
+
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-stage.webp", 575.0, 492.0, "#ff2e51")?
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-scene.webp", 960.0, 492.0, "#57e6ff")?
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-media.webp", 1345.0, 492.0, "#6ee7a8")?
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-export-4k.webp", 575.0, 742.0, "#ffb547")?
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-chat-applied.webp", 960.0, 742.0, "#8b6cff")?
+    paint_tile(mut buf, assets_dir, footage_dir, "desktop-projects-4k.webp", 1345.0, 742.0, "#ffb547")?
+
+    // Favorite stars on the top-right of four tiles.
+    draw_star_badge(mut buf, MEDIA_W, MEDIA_H, 575.0 + 150.0, 492.0 - 77.0, 27.0)
+    draw_star_badge(mut buf, MEDIA_W, MEDIA_H, 1345.0 + 150.0, 492.0 - 77.0, 27.0)
+    draw_star_badge(mut buf, MEDIA_W, MEDIA_H, 575.0 + 150.0, 742.0 - 77.0, 27.0)
+    draw_star_badge(mut buf, MEDIA_W, MEDIA_H, 1345.0 + 150.0, 742.0 - 77.0, 27.0)
+    write_rgba(media_dir, id, buf)?
+}

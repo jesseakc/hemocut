@@ -231,6 +231,10 @@
           <svg><use href="#i-upload"/></svg>
           <span><strong>Upload photo or video</strong><small>or drop a file here — adds it at the playhead</small></span>
         </label>
+        <div id="media-filter" class="media-toolbar" role="group" aria-label="Filter media">
+          <button class="media-filter-btn is-active" type="button" data-media-filter="all" aria-pressed="true">All <span id="media-count-all">0</span></button>
+          <button class="media-filter-btn" type="button" data-media-filter="favorites" aria-pressed="false"><svg><use href="#i-star"/></svg>Favorites <span id="media-count-fav">0</span></button>
+        </div>
         <div id="media-list" class="media-grid"></div>
       </div>
     </div>

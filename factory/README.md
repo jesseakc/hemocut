@@ -1,13 +1,18 @@
 # Hemocut Video Factory
 
 A Blood-native promo video factory for Hemocut. It turns dropped-in screenshots
-into a complete 40-second launch trailer:
+into complete 40-second trailers — `promo` ("CUT THE NIGHT") and `android`
+("ANDROID EDIT BAY", promoting the Android editor built on Blood + OpenCode and
+the new Media Favorites feature):
 
 - **Blood factory** (`bin/hemocut-factory`, package `factory/`):
   - composites screenshots into rounded desktop cards and phone mockups on
     branded backdrops (`canvas.blood`, `media.blood`, using `pkg/image`),
   - writes **8 shot projects** in the Hemocut engine schema with 3D
-    choreography, keyframes and pixel titles (`promo.blood`, `kit.blood`),
+    choreography, keyframes and pixel titles (`promo.blood` for CUT THE NIGHT,
+    `android.blood` for ANDROID EDIT BAY with kinetic titles, 3D colour-bar
+    wipes, a 3D sparkle star and the composited Media Favorites panel;
+    shared 3D/kit helpers in `kit.blood`),
   - synthesizes an original **40 s, 120 BPM synthwave soundtrack** as a 48 kHz
     stereo WAV (`audio.blood`),
   - writes `build/plan.tsv`, `build/media/`, `build/shots/`, and
@@ -19,8 +24,12 @@ into a complete 40-second launch trailer:
   **Main@4.0**, yuv420p, CFR 30 fps, no B-frames, `faststart` (`moov` first),
   plus AAC-LC 48 kHz stereo with loudness normalized to −14 LUFS.
 
-Output: `factory/out/hemocut-promo.mp4` (1920×1080, 30 fps, 40 s, H.264/AAC,
-~24 MB) and `factory/out/hemocut-promo-poster.png`.
+Output:
+
+- `--promo promo` (default): `factory/out/hemocut-promo.mp4` + `hemocut-promo-poster.png`
+- `--promo android`: `factory/out/hemocut-android-promo.mp4` + `hemocut-android-promo-poster.png`
+
+Both are 1920×1080, 30 fps, 40 s, H.264 Main@4.0 / AAC-LC, ~24 MB.
 
 ## Requirements
 
@@ -35,8 +44,9 @@ The factory package depends only on Blood's first-party `image` package
 ## Build
 
 ```sh
-bash factory/build.sh            # uses existing bin/ binaries if present
-bash factory/build.sh --rebuild  # rebuilds bin/hemocut-engine and bin/hemocut-factory
+bash factory/build.sh                    # CUT THE NIGHT (uses existing bin/ binaries if present)
+bash factory/build.sh --promo android    # ANDROID EDIT BAY
+bash factory/build.sh --rebuild          # rebuilds bin/hemocut-engine and bin/hemocut-factory
 ```
 
 The first run takes ~30 s on a 12-core desktop: compositing + soundtrack
@@ -47,7 +57,8 @@ Individual pieces:
 
 ```sh
 # just regenerate footage, shot JSON, soundtrack and creative brief
-./bin/hemocut-factory build --out factory/build --assets docs/assets --footage factory/footage
+./bin/hemocut-factory build --promo promo   --out factory/build         --assets docs/assets --footage factory/footage
+./bin/hemocut-factory build --promo android --out factory/build-android --assets docs/assets --footage factory/footage
 
 # validate one shot with the engine
 ./bin/hemocut-engine info < factory/build/shots/01_hook.json

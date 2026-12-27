@@ -38,7 +38,7 @@ ffmpeg/ffprobe enable media import, PNG frame checks and MP4 export; engine test
 ## Tests and verification
 
 - Engine: `cd engine && blood test` (15 tests, including a full 4K UHD frame render) and the finish gate `blood check && blood lint`.
-- Studio: `cd studio && npm test` (21 tests: parser, Go client with a local stub, engine bridge, server E2E including media upload, master-tier export, proxy fallback, and a real 4K60 MP4 export probed with ffprobe).
+- Studio: `cd studio && npm test` (22 tests: parser, Go client with a local stub, engine bridge, server E2E including media upload, media favorites persistence, master-tier export, proxy fallback, and a real 4K60 MP4 export probed with ffprobe).
 - UI changes: run the server and check mobile (390×844) and desktop (1440×900). If you touch the preview renderer or CSS, include before/after screenshots in the PR description.
 - Do not call the live OpenCode Go API from automated tests. The server test suite uses an in-process stub that asserts the UA, auth, session header and request body shape.
 

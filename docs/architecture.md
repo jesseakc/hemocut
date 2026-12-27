@@ -21,7 +21,7 @@ data/
     meta.json                      createdAt / updatedAt
     exports/<j_id>.mp4             finished exports (served by job id)
   media/<p_id>/<m_id>/
-    meta.json                      { id, kind, name, width, height, fps, frames, durationMs, ... }
+    meta.json                      { id, kind, name, width, height, fps, frames, durationMs, favorite?, ... }
     source                         the original upload, kept for high-resolution export masters
     00000.rgba ...                 raw RGBA proxy frames read by the engine while editing
     00000.jpg  ...                 preview frames for the browser
@@ -88,6 +88,7 @@ All endpoints are same-origin; mutations reject a foreign `Origin` header (403).
 | `GET/PUT/DELETE /api/projects/:id` | read, validate+save (engine `info`), delete |
 | `POST /api/projects/:id/apply` | engine `apply`; the only path for AI plans and structural edits |
 | `POST /api/projects/:id/media` | raw binary upload (`x-filename` header or `?filename=`), ffmpeg ingest |
+| `PATCH /api/projects/:id/media/:mid` | `{ favorite: boolean }` → persist the favorite star in `meta.json`, return `{ media }` |
 | `GET /api/projects/:id/media/:mid/:file` | `poster.jpg` or `NNNNN.jpg` preview frames only |
 | `POST /api/projects/:id/render` | `{ time_ms, width }` → PNG via engine `render` + ffmpeg |
 | `POST /api/projects/:id/export` | start MP4 job → `202 { job }`; parameters `height`, `fps` |

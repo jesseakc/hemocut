@@ -12,7 +12,7 @@ pub const PROMO_FPS: u64 = 30;
 // Reusable helpers
 // ---------------------------------------------------------------------------
 
-fn fade_keys(start_ms: u64, dur_ms: u64, x: f64, y: f64, scale: f64, fade_in_ms: u64, fade_out_ms: u64, from_scale: f64) -> Vec<ClipKey> {
+pub fn fade_keys(start_ms: u64, dur_ms: u64, x: f64, y: f64, scale: f64, fade_in_ms: u64, fade_out_ms: u64, from_scale: f64) -> Vec<ClipKey> {
     let keys: Vec<ClipKey> = []
     let fi = if fade_in_ms < dur_ms { fade_in_ms } else { dur_ms / 4u64 }
     let fo = if fade_out_ms < dur_ms - fi { fade_out_ms } else { dur_ms / 4u64 }
@@ -24,7 +24,7 @@ fn fade_keys(start_ms: u64, dur_ms: u64, x: f64, y: f64, scale: f64, fade_in_ms:
     keys
 }
 
-fn slam_keys(dur_ms: u64, x: f64, y: f64, scale: f64, start_scale: f64) -> Vec<ClipKey> {
+pub fn slam_keys(dur_ms: u64, x: f64, y: f64, scale: f64, start_scale: f64) -> Vec<ClipKey> {
     let keys: Vec<ClipKey> = []
     keys.push(kc(0u64, x, y, start_scale, 0.0, 0.0))
     keys.push(kc(190u64, x, y, scale * 1.06, 0.0, 1.0))
@@ -34,7 +34,7 @@ fn slam_keys(dur_ms: u64, x: f64, y: f64, scale: f64, start_scale: f64) -> Vec<C
     keys
 }
 
-fn pillar(
+pub fn pillar(
     id: str,
     x: f64,
     z: f64,
@@ -56,7 +56,7 @@ fn pillar(
     box(id, id, color, 1.0, x, floor_y + height * 0.5, z, 0.0, 0.0, 0.0, width, height, width, dur_ms, keys)
 }
 
-fn h_mark_objects(dur_ms: u64, steps: u64, yaw0: f64, yaw1: f64, tilt: f64, base_y: f64, scale: f64, spin_turns: f64) -> Vec<SceneObject> {
+pub fn h_mark_objects(dur_ms: u64, steps: u64, yaw0: f64, yaw1: f64, tilt: f64, base_y: f64, scale: f64, spin_turns: f64) -> Vec<SceneObject> {
     let objs: Vec<SceneObject> = []
     let left = turntable_piece_keys(-0.62 * scale, 0.0, 0.0, base_y, yaw0, yaw1, tilt, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, steps, true, spin_turns)
     let right = turntable_piece_keys(0.62 * scale, 0.0, 0.0, base_y, yaw0, yaw1, tilt, 0.5 * scale, 2.4 * scale, 0.5 * scale, dur_ms, steps, true, spin_turns)
@@ -67,7 +67,7 @@ fn h_mark_objects(dur_ms: u64, steps: u64, yaw0: f64, yaw1: f64, tilt: f64, base
     objs
 }
 
-fn add_orbit_ring(
+pub fn add_orbit_ring(
     mut objs: Vec<SceneObject>,
     prefix: str,
     colors: Vec<str>,
@@ -97,7 +97,7 @@ fn add_orbit_ring(
     }
 }
 
-fn corner_cubes(dur_ms: u64, color_a: str, color_b: str, size: f64) -> Vec<SceneObject> {
+pub fn corner_cubes(dur_ms: u64, color_a: str, color_b: str, size: f64) -> Vec<SceneObject> {
     let objs: Vec<SceneObject> = []
     let colors: Vec<str> = []
     colors.push(color_a.clone())
@@ -303,7 +303,7 @@ fn shot_mobile() -> Project {
     }
 }
 
-fn timeline_bar(
+pub fn timeline_bar(
     id: str,
     color: str,
     target_x: f64,
@@ -487,19 +487,19 @@ fn shot_end() -> Project {
 // Build entry points
 // ---------------------------------------------------------------------------
 
-fn write_bytes(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { Error } {
+pub fn write_bytes(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { Error } {
     try { std.sys.Fs.write(path, bytes)? } catch {
         _ => fail Error.Msg { detail: "could not write $path" }
     }
 }
 
-fn mkdirs(path: str) needs { std.sys.Fs } fails { Error } {
+pub fn mkdirs(path: str) needs { std.sys.Fs } fails { Error } {
     try { std.sys.Fs.make_dir_all(path)? } catch {
         _ => fail Error.Msg { detail: "could not create directory $path" }
     }
 }
 
-fn write_shot(shots_dir: str, id: str, dur_ms: u64, p: Project) needs { std.sys.Fs } fails { Error } {
+pub fn write_shot(shots_dir: str, id: str, dur_ms: u64, p: Project) needs { std.sys.Fs } fails { Error } {
     let json = std.json.encode(p)
     write_bytes("$shots_dir/$id.json", std.bytes.of_str(json))?
     let _ = dur_ms

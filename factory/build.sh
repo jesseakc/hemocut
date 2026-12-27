@@ -1,39 +1,70 @@
 #!/usr/bin/env bash
 # Hemocut promo video factory.
 #
-#   1. Blood factory composits screenshot footage, writes 8 shot projects in the
-#      Hemocut engine schema, and synthesizes a 40 s 120 BPM soundtrack.
+#   1. Blood factory composites screenshot footage, writes 8 shot projects in
+#      the Hemocut engine schema, and synthesizes a 40 s 120 BPM soundtrack.
 #   2. The Blood engine renders every frame (render-seq -> PPM).
 #   3. ffmpeg only encodes codec I/O, concatenates the shots, and muxes audio.
 #
 # Usage:
-#   bash factory/build.sh [--rebuild]
+#   bash factory/build.sh [--promo promo|android] [--rebuild]
+#
+#   promo   CUT THE NIGHT launch trailer
+#   android ANDROID EDIT BAY: Blood + OpenCode + Media Favorites
 #
 # Output:
-#   factory/out/hemocut-promo.mp4
-#   factory/out/hemocut-promo-poster.png
+#   promo   -> factory/out/hemocut-promo.mp4 + hemocut-promo-poster.png
+#   android -> factory/out/hemocut-android-promo.mp4 + hemocut-android-promo-poster.png
 #
 # Optional env:
 #   PROMO_OUT_DIR, PROMO_BUILD_DIR, FFMPEG, JOBS
 set -euo pipefail
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-OUT_DIR="${PROMO_OUT_DIR:-$ROOT/factory/out}"
-BUILD_DIR="${PROMO_BUILD_DIR:-$ROOT/factory/build}"
 FFMPEG="${FFMPEG:-ffmpeg}"
 JOBS="${JOBS:-8}"
 REBUILD=0
+PROMO="promo"
 
-for arg in "$@"; do
-    case "$arg" in
+while [ "$#" -gt 0 ]; do
+    case "$1" in
         --rebuild) REBUILD=1 ;;
+        --promo)
+            [ "$#" -ge 2 ] || { echo "hemocut-factory: --promo needs a value (promo or android)" >&2; exit 2; }
+            PROMO="$2"
+            shift
+            ;;
         -h|--help)
-            sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
-        *) echo "hemocut-factory: unknown option '$arg'" >&2; exit 2 ;;
+        *) echo "hemocut-factory: unknown option '$1'" >&2; exit 2 ;;
     esac
+    shift
 done
+
+case "$PROMO" in
+    promo)
+        DEFAULT_OUT="$ROOT/factory/out"
+        DEFAULT_BUILD="$ROOT/factory/build"
+        FINAL_NAME="hemocut-promo.mp4"
+        POSTER_NAME="hemocut-promo-poster.png"
+        TITLE_META="Hemocut - CUT THE NIGHT"
+        ;;
+    android)
+        DEFAULT_OUT="$ROOT/factory/out"
+        DEFAULT_BUILD="$ROOT/factory/build-android"
+        FINAL_NAME="hemocut-android-promo.mp4"
+        POSTER_NAME="hemocut-android-promo-poster.png"
+        TITLE_META="Hemocut - ANDROID EDIT BAY"
+        ;;
+    *)
+        echo "hemocut-factory: unknown promo '$PROMO' (expected promo or android)" >&2
+        exit 2
+        ;;
+esac
+OUT_DIR="${PROMO_OUT_DIR:-$DEFAULT_OUT}"
+BUILD_DIR="${PROMO_BUILD_DIR:-$DEFAULT_BUILD}"
 
 find_blood() {
     if command -v blood >/dev/null 2>&1; then command -v blood; return; fi
@@ -75,6 +106,7 @@ mkdir -p "$BUILD_DIR" "$OUT_DIR" "$BUILD_DIR/renders"
 
 echo "==> Generating footage, shot projects, and soundtrack in Blood"
 "$ROOT/bin/hemocut-factory" build \
+    --promo "$PROMO" \
     --out "$BUILD_DIR" \
     --assets "$ROOT/docs/assets" \
     --footage "$ROOT/factory/footage"
@@ -126,7 +158,7 @@ done < "$BUILD_DIR/plan.tsv"
 filter="${filter}concat=n=$n:v=1:a=0[v]"
 inputs+=(-i "$BUILD_DIR/soundtrack.wav")
 
-FINAL="$OUT_DIR/hemocut-promo.mp4"
+FINAL="$OUT_DIR/$FINAL_NAME"
 "$FFMPEG" -hide_banner -loglevel error -y \
     "${inputs[@]}" \
     -filter_complex "$filter" \
@@ -135,14 +167,14 @@ FINAL="$OUT_DIR/hemocut-promo.mp4"
     -pix_fmt yuv420p -r 30 -fps_mode cfr -g 60 -bf 0 -tag:v avc1 \
     -af "loudnorm=I=-14:TP=-1.0:LRA=9,aresample=48000" -c:a aac -b:a 192k -ar 48000 -ac 2 \
     -shortest -movflags +faststart \
-    -metadata title="Hemocut - CUT THE NIGHT" \
+    -metadata title="$TITLE_META" \
     "$FINAL"
 
-POSTER="$OUT_DIR/hemocut-promo-poster.png"
+POSTER="$OUT_DIR/$POSTER_NAME"
 "$FFMPEG" -hide_banner -loglevel error -y -ss 36.5 -i "$FINAL" -frames:v 1 "$POSTER"
 
 echo
-echo "==> Promo built"
+echo "==> Promo built ($PROMO)"
 echo "  video:  $FINAL"
 echo "  poster: $POSTER"
 "$FFMPEG" -hide_banner -i "$FINAL" 2>&1 | grep -E "Duration|Video:|Audio:" || true

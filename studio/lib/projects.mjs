@@ -190,6 +190,29 @@ export function createProjectStore({ projectsDir, mediaDir, engine }) {
     return out
   }
 
+  function mediaMetaFile(id, mid) {
+    checkId(id)
+    if (typeof mid !== 'string' || !MEDIA_ID_RE.test(mid)) throw new ProjectError('Media not found', 404)
+    return join(mediaDir, id, mid, 'meta.json')
+  }
+
+  function setMediaFavorite(id, mid, favorite) {
+    const file = mediaMetaFile(id, mid)
+    if (!existsSync(file)) throw new ProjectError('Media not found', 404)
+    let meta
+    try {
+      meta = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      throw new ProjectError('Media metadata is unreadable', 500)
+    }
+    meta.favorite = Boolean(favorite)
+    meta.updatedAt = new Date().toISOString()
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+    writeFileSync(tmp, JSON.stringify(meta, null, 2) + '\n')
+    renameSync(tmp, file)
+    return meta
+  }
+
   function newMediaId() {
     return 'm_' + randomBytes(4).toString('hex')
   }
@@ -211,6 +234,7 @@ export function createProjectStore({ projectsDir, mediaDir, engine }) {
     mediaDirFor,
     ensureMediaDir,
     listMedia,
+    setMediaFavorite,
     newMediaId,
     exportsDir,
     projectDir,

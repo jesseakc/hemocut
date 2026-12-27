@@ -454,6 +454,47 @@ test('media import, engine frame render and MP4 export work end to end', { skip:
   assert.equal((await call(`/api/jobs/j_doesnotexist`)).status, 404)
 })
 
+test('media favorites persist in meta.json and validate requests', { skip: skipAll }, async (t) => {
+  const tools = await app.tools()
+  if (!tools.ffmpeg || !tools.ffprobe) {
+    t.skip('ffmpeg/ffprobe not available')
+    return
+  }
+  const created = await call('/api/projects', { method: 'POST', body: { name: 'Favorites Test' } })
+  assert.equal(created.status, 201)
+  const pid = created.json.id
+  const fixture = join(dataDir, 'fav.png')
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=1:duration=1', '-frames:v', '1', fixture])
+  const upload = await call(`/api/projects/${pid}/media`, { method: 'POST', body: readFileSync(fixture), headers: { 'x-filename': 'Keep%20Me.png' } })
+  assert.equal(upload.status, 201)
+  const mid = upload.json.media.id
+  assert.equal(upload.json.media.favorite, undefined)
+
+  const star = await call(`/api/projects/${pid}/media/${mid}`, { method: 'PATCH', body: { favorite: true } })
+  assert.equal(star.status, 200)
+  assert.equal(star.json.media.favorite, true)
+  const meta = JSON.parse(readFileSync(join(dataDir, 'media', pid, mid, 'meta.json'), 'utf8'))
+  assert.equal(meta.favorite, true)
+
+  const listed = await call(`/api/projects/${pid}`)
+  assert.equal(listed.json.media.find((m) => m.id === mid).favorite, true)
+
+  const unstar = await call(`/api/projects/${pid}/media/${mid}`, { method: 'PATCH', body: { favorite: false } })
+  assert.equal(unstar.status, 200)
+  assert.equal(unstar.json.media.favorite, false)
+  assert.equal(JSON.parse(readFileSync(join(dataDir, 'media', pid, mid, 'meta.json'), 'utf8')).favorite, false)
+
+  const bad = await call(`/api/projects/${pid}/media/${mid}`, { method: 'PATCH', body: { favorite: 'yes' } })
+  assert.equal(bad.status, 400)
+  const missing = await call(`/api/projects/${pid}/media/m_deadbeef`, { method: 'PATCH', body: { favorite: true } })
+  assert.equal(missing.status, 404)
+  const badId = await call(`/api/projects/${pid}/media/not-an-id`, { method: 'PATCH', body: { favorite: true } })
+  assert.equal(badId.status, 404)
+  // Wrong method on the media item stays a 404, not an accidental write.
+  const post = await call(`/api/projects/${pid}/media/${mid}`, { method: 'POST', body: { favorite: true } })
+  assert.equal(post.status, 404)
+})
+
 test('a 4K UHD 60 fps export renders through the engine end to end', { skip: skipAll }, async (t) => {
   const tools = await app.tools()
   if (!tools.ffmpeg || !tools.ffprobe) {

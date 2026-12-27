@@ -1,45 +1,56 @@
-/// `hemocut-factory`: build the Hemocut promo video package.
+/// `hemocut-factory`: build a Hemocut promo video package.
 ///
-///   build [--out DIR] [--assets DIR] [--footage DIR]
+///   build [--promo NAME] [--out DIR] [--assets DIR] [--footage DIR]
+///
+/// `--promo promo` (default) builds CUT THE NIGHT; `--promo android` builds the
+/// Android edit bay trailer (Blood + OpenCode + Media Favorites).
 ///
 /// Writes media/<id>/00000.rgba footage frames, shots/*.json engine projects,
 /// plan.tsv for the renderer script, and creative-brief.md.
 namespace hemocut_factory;
 
 fn usage() -> str {
-    "hemocut-factory: build the Hemocut promo package\n\nusage:\n  hemocut-factory build [--out DIR] [--assets DIR] [--footage DIR]\n"
+    "hemocut-factory: build a Hemocut promo package\n\nusage:\n  hemocut-factory build [--promo promo|android] [--out DIR] [--assets DIR] [--footage DIR]\n"
 }
 
-fn parse_args(args: Vec<str>) -> (str, str, str) fails { Error } {
+fn parse_args(args: Vec<str>) -> (str, str, str, str) fails { Error } {
     let out = "factory/build"
     let assets = "docs/assets"
     let footage = "factory/footage"
+    let promo = "promo"
     if args.len() > 0u64 && args[0] != "build" {
         fail Error.Msg { detail: "unknown command '${args[0]}'\n\n${usage()}" }
     }
     let i = if args.len() > 0u64 && args[0] == "build" { 1u64 } else { 0u64 }
     while i < args.len() {
         let flag = args[i]
-        if flag == "--out" || flag == "--assets" || flag == "--footage" {
+        if flag == "--out" || flag == "--assets" || flag == "--footage" || flag == "--promo" {
             if i + 1u64 >= args.len() {
                 fail Error.Msg { detail: "$flag needs a value" }
             }
             let value = args[i + 1u64]
-            if flag == "--out" { out = value.clone() } else if flag == "--assets" { assets = value.clone() } else { footage = value.clone() }
+            if flag == "--out" { out = value.clone() } else if flag == "--assets" { assets = value.clone() } else if flag == "--footage" { footage = value.clone() } else { promo = value.clone() }
             i += 2u64
         } else {
             fail Error.Msg { detail: "unknown option '$flag'\n\n${usage()}" }
         }
     }
-    (out, assets, footage)
+    if promo != "promo" && promo != "android" {
+        fail Error.Msg { detail: "unknown promo '$promo' (expected promo or android)" }
+    }
+    (out, assets, footage, promo)
 }
 
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let args = std.os.args()
         let code = try {
-            let (out, assets, footage) = parse_args(args)?
-            build(out, assets, footage)?
+            let (out, assets, footage, promo) = parse_args(args)?
+            if promo == "android" {
+                build_android(out, assets, footage)?
+            } else {
+                build(out, assets, footage)?
+            }
             0u8
         } catch {
             Error.Msg { detail } => {

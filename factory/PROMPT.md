@@ -102,3 +102,53 @@ Use these when briefing OpenCode, the Hemocut Director, or a human editor:
 | Original 120 BPM soundtrack + WAV writer | `factory/audio.blood` |
 | Frame-accurate rendering | `hemocut-engine render-seq` (existing Blood engine) |
 | H.264/AAC mux and concat only | `factory/build.sh` (ffmpeg) |
+
+---
+
+# Second trailer — "ANDROID EDIT BAY" (`--promo android`)
+
+## The master prompt
+
+> **Make a second 40-second, 1920×1080, 30 fps trailer for Hemocut that sells
+> it as an Android video editor built on Blood + OpenCode, debuts Media
+> Favorites, and is packed with kinetic titles and transitions.**
+>
+> Keep the CUT THE NIGHT 120 BPM bar structure (cuts at 0, 4, 8, 14, 20, 26,
+> 30, 34, 40 s) and the same Blood-synthesized soundtrack. Every frame is
+> rendered by the Hemocut Blood engine; every screenshot card is composited
+> in Blood; the new Media Favorites panel is drawn in Blood (`fill_star`,
+> rounded glass panel, six real screenshot tiles, amber star badges) and a
+> 3D sparkle star of five spinning boxes hovers over it.
+>
+> **Transitions:** full-frame 3D colour-bar lens wipes built from six tall
+> boxes parked 0.85 units in front of the camera (`cam_point` / `wipe_objects`
+> in `android.blood`), staggered left-to-right, sweeping across the cut so the
+> outgoing shot is covered in the last 300 ms and the next shot is revealed in
+> the first 300 ms. Beat flashes on video tracks, kinetic title slams, word
+> blitzes, sliding split titles and a mid-shot slash wipe inside the 3D→4K60
+> export shot.
+>
+> **New feature to show:** Media Favorites — amber star toggle on every media
+> card, persisted server-side in `meta.json`, with an **All / Favorites**
+> filter in the Media panel.
+
+## Shot list (40.0 s @ 30 fps = 1,200 frames)
+
+| # | Time | Title / copy | 3D + footage | Transition out |
+| --- | --- | --- | --- | --- |
+| 1 | 0–4 s | `ANDROID` → `VIDEO EDITOR` → `HEMOCUT` + `BUILT ON BLOOD + OPENCODE` / top `ANDROID EDIT BAY // v0.1` | 3D play triangle built from 3 boxes on a slow turntable, orbiting cubes, cyan pillars | 3D colour-bar wipe covers |
+| 2 | 4–8 s | `HEMOCUT` + kinetic `ANDROID` `VIDEO` `EDITOR` + `BLOOD ENGINE + OPENCODE DIRECTOR` | H mark turntable, orbit ring, amber/violet backdrop | wipe out + checker-style bars in |
+| 3 | 8–14 s | `BLOOD ENGINE` / `EVERY EDIT // EVERY FRAME`, then `VALIDATE` → `KEYFRAME` → `COMPOSITE` → `RENDER` word blitz | 3D gyroscope bars + pulsing amber core, orbit cubes | 3D wipe |
+| 4 | 14–20 s | split kinetic `OPENCODE` + `DIRECTOR`, `PROMPT > PLAN > APPLY`, `NOTHING CHANGES UNTIL YOU TAP APPLY` | director_pair footage (plan + applied), corner cubes | 3D wipe |
+| 5 | 20–26 s | `ANDROID` + `EDIT BAY`, `TOUCH TIMELINE // AI DIRECTOR // 3D SCENE`, `TERMUX + PWA // PHONE FIRST` | mobile_trio_android (three phones), corner cubes | 3D wipe |
+| 6 | 26–30 s | `MEDIA FAVORITES` / `STAR YOUR BEST SHOTS`, then `STAR IT. KEEP IT.` / `FILTER TO FAVORITES IN ONE TAP` | favorites_panel (6 tiles + amber star badges) + 3D sparkle star + corner cubes | 3D wipe |
+| 7 | 30–34 s | `3D IN YOUR POCKET` (30–32 s) → `4K60 EXPORT` (32–34 s) with mid-shot slash wipe | scene_duo → export_pair | 3D wipe |
+| 8 | 34–40 s | `HEMOCUT` / `ANDROID VIDEO EDITOR` / `BLOOD ENGINE + OPENCODE DIRECTOR` / `OPEN SOURCE // MIT // v0.1` / `github.com/jesseakc/hemocut` | H mark, inner + outer orbit rings, pillars, cyan runway | ends on end card |
+
+## Build
+
+```sh
+bash factory/build.sh --promo android
+# → factory/out/hemocut-android-promo.mp4
+# → factory/out/hemocut-android-promo-poster.png
+```

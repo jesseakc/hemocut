@@ -66,6 +66,12 @@ export const api = {
       signal,
     }),
 
+  setMediaFavorite: (id, mediaId, favorite) =>
+    request(`/api/projects/${encodeURIComponent(id)}/media/${encodeURIComponent(mediaId)}`, {
+      method: 'PATCH',
+      body: { favorite },
+    }),
+
   renderFrame: async (id, timeMs, width = 960) => {
     const res = await request(`/api/projects/${encodeURIComponent(id)}/render`, {
       method: 'POST',

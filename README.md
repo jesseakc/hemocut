@@ -42,6 +42,25 @@ Full creative brief, shot list, reusable prompts, and tuning guide:
 [`factory/PROMPT.md`](factory/PROMPT.md) · [`factory/README.md`](factory/README.md).
 **[▶ Watch / download `hemocut-promo-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v1/hemocut-promo-1080p.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
 
+### Second trailer — "ANDROID EDIT BAY"
+
+[![Hemocut Android Edit Bay trailer poster](docs/assets/hemocut-android-promo-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v2)
+
+**"ANDROID EDIT BAY"** promotes the phone-first Android video editor built on
+**Blood + OpenCode** and debuts **Media Favorites** (star/unstar library clips,
+filter to favorites in one tap). Same Blood-native pipeline, new 8-shot cut:
+kinetic ANDROID → VIDEO EDITOR → HEMOCUT title slams, a 3D play mark, the
+BLOOD ENGINE gyroscope + VALIDATE/KEYFRAME/COMPOSITE/RENDER word blitz, split
+OPENCODE DIRECTOR titles, ANDROID EDIT BAY over the mobile trio, the MEDIA
+FAVORITES panel with a 3D sparkle star, 3D scene + 4K60 export, and a new end
+card — linked by 3D colour-bar lens wipes and beat flashes.
+
+```sh
+bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.mp4
+```
+
+**[▶ Watch / download `hemocut-android-promo-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v2/hemocut-android-promo-1080p.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v2).
+
 ## What it does today
 
 - **4K UHD at 60 fps, end to end** — new projects start at **3840×2160 · 60 fps** (720 frames for a 12 s cut). The timeline, timecode, preview, engine and MP4 export all run at 60 fps; exports are true 3840×2160 H.264 (High@5.2) frames rendered by the Blood engine. The demo project exports to a 12 s 4K60 MP4 in about **60 seconds** on the 12-core dev box, and the mobile-width preview held **60 fps** in testing. Existing projects can switch resolution/fps in **Projects → Current project** (2D offsets/keyframes are rescaled to keep the composition).
@@ -54,6 +73,7 @@ Full creative brief, shot list, reusable prompts, and tuning guide:
 - **AI Director on OpenCode Go** — talks to OpenCode Go's chat-completions models using *your* key. It reads the current project (and, with vision models, the current preview frame), replies with a short note plus a validated **edit plan**, and nothing changes until you tap **Apply plan**. Plans are executed by the Blood engine, so a bad model reply becomes an error, not a corrupt project.
 - **Zero-dependency studio server** (`studio/`, Node ≥ 20) — static PWA host, project store, ffmpeg media ingest/export, SSE proxy for OpenCode Go, usage meters, server-side key storage.
 - **Media in, MP4 out** — upload photos and videos (fast 640×360 / 12 fps proxies for editing, up to 2 minutes), scrub a live browser preview, render PNG frames with the engine for comparison, export H.264 MP4 rendered by `hemocut-engine render-seq` and encoded by ffmpeg. Originals are kept on the server: for exports, photos are re-read at export resolution and video clips are re-extracted from the original at the export frame rate/resolution for just the range you use, within a temp-disk budget (full → half-resolution → proxy fallback), then the temp frames are deleted. Exports report which clips were masters vs. proxies.
+- **Media Favorites** — tap the amber star on any media card to favorite it; favorites persist in the media metadata (`meta.json`), survive reloads, and the Media panel's **All / Favorites** filter shows starred items at a glance (`PATCH /api/projects/:id/media/:mid { favorite }`).
 
 Dark "night edit bay" UI, oxblood crimson on ink, Syne + IBM Plex, pixel-font titles, and a timeline that shows your 3D layer alongside footage and titles.
 
@@ -159,6 +179,7 @@ factory/                Blood package "hemocut_factory": promo trailer factory
   model.blood, kit.blood  engine-schema project model + keyframe helpers
   canvas.blood, media.blood  screenshot cards, phones, shadows, backdrops
   promo.blood            8 shot projects: 3D choreography + titles + timing
+  android.blood          second trailer: ANDROID EDIT BAY (Blood + OpenCode + Favorites)
   audio.blood            original 120 BPM synthwave soundtrack synthesizer
   build.sh               factory -> engine render-seq -> ffmpeg pipeline
   PROMPT.md, README.md   creative brief, shot list, remix prompts, guide
@@ -190,7 +211,7 @@ docs/                   architecture, engine, ai-director, phone, roadmap, asset
 # Engine: 15 tests, plus check + lint (0 findings) and a release build
 cd engine && blood test && blood check && blood lint
 
-# Studio: 21 tests (director parser, Go client with stub, engine bridge, full server E2E with media, master export and a real 4K60 render)
+# Studio: 22 tests (director parser, Go client with stub, engine bridge, full server E2E with media favorites, master export and a real 4K60 render)
 cd studio && npm test
 ```
 

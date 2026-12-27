@@ -259,3 +259,41 @@ pub fn paint_phone(
     let top = cy - ih * 0.5
     fill_round_rect(mut buf, w, h, cx, top + 24.0, 34.0, 11.0, 11.0, rgb(4u8, 4u8, 8u8), 0.92)
 }
+
+/// Filled five-point star centred at `(cx, cy)` with outer radius `r_out`
+/// and inner radius `r_in`, blended over the RGBA buffer.
+pub fn fill_star(mut buf: Vec<u8>, w: u64, h: u64, cx: f64, cy: f64, r_out: f64, r_in: f64, c: Col, alpha: f64) {
+    if r_out <= 0.0 || alpha <= 0.0 { return }
+    let vx = Vec.with_capacity<f64>(10u64)
+    let vy = Vec.with_capacity<f64>(10u64)
+    for i in 0..10u64 {
+        let a = -1.5707963267948966 + TAU * i.to_f64() / 10.0
+        let r = if i % 2u64 == 0u64 { r_out } else { r_in }
+        vx.push(cx + r * a.cos())
+        vy.push(cy + r * a.sin())
+    }
+    let x0 = lo_bound(cx - r_out - 2.0)
+    let x1 = hi_bound(cx + r_out + 2.0, w)
+    let y0 = lo_bound(cy - r_out - 2.0)
+    let y1 = hi_bound(cy + r_out + 2.0, h)
+    for y in y0..y1 {
+        let py = y.to_f64() + 0.5
+        for x in x0..x1 {
+            let px = x.to_f64() + 0.5
+            let inside = false
+            let j = 9u64
+            for i in 0..10u64 {
+                let xi = vx[i]
+                let yi = vy[i]
+                let xj = vx[j]
+                let yj = vy[j]
+                if (yi > py) != (yj > py) {
+                    let x_int = (xj - xi) * (py - yi) / (yj - yi) + xi
+                    if px < x_int { inside = !inside }
+                }
+                j = i
+            }
+            if inside { blend(mut buf, y * w + x, c, alpha) }
+        }
+    }
+}

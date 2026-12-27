@@ -47,6 +47,7 @@ const state = {
   project: null,
   summary: null,
   media: [],
+  mediaFilter: 'all',
   lastServerJson: '',
   timeMs: 0,
   playing: false,
@@ -1410,16 +1411,36 @@ function resetCameraControls() {
 function updateMediaPanel() {
   const wrap = $('#media-list')
   if (!wrap) return
+  const favs = state.media.filter((m) => m.favorite)
+  const allCount = $('#media-count-all')
+  const favCount = $('#media-count-fav')
+  if (allCount) allCount.textContent = String(state.media.length)
+  if (favCount) favCount.textContent = String(favs.length)
+  for (const btn of document.querySelectorAll('[data-media-filter]')) {
+    const on = btn.dataset.mediaFilter === state.mediaFilter
+    btn.classList.toggle('is-active', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+  }
   if (!state.media.length) {
     wrap.innerHTML = `<div class="media-empty">Nothing here yet. Upload a photo or a short video — it lands on the timeline at the playhead.</div>`
     return
   }
-  wrap.innerHTML = state.media
+  const shown = state.mediaFilter === 'favorites' ? favs : state.media
+  if (!shown.length) {
+    wrap.innerHTML = `<div class="media-empty">No favorites yet. Tap the star on a media card to keep your best shots one tap away.</div>`
+    return
+  }
+  wrap.innerHTML = shown
     .map((m) => {
       const poster = state.projectId ? `/api/projects/${encodeURIComponent(state.projectId)}/media/${encodeURIComponent(m.id)}/poster.jpg` : ''
       const meta = `${m.kind} · ${m.width}×${m.height}${m.kind === 'video' ? ` · ${fmtSecs(m.durationMs)}` : ''}`
-      return `<div class="media-card">
-        <img class="media-thumb" src="${poster}" alt="${esc(m.name)}" loading="lazy" decoding="async">
+      const fav = Boolean(m.favorite)
+      const favLabel = fav ? 'Remove from favorites' : 'Add to favorites'
+      return `<div class="media-card${fav ? ' is-favorite' : ''}">
+        <div class="media-thumb-wrap">
+          <img class="media-thumb" src="${poster}" alt="${esc(m.name)}" loading="lazy" decoding="async">
+          <button class="media-star${fav ? ' is-on' : ''}" type="button" data-fav-id="${esc(m.id)}" aria-pressed="${fav ? 'true' : 'false'}" aria-label="${favLabel}: ${esc(m.name)}" title="${favLabel}"><svg><use href="#i-star"/></svg></button>
+        </div>
         <div class="media-info">
           <div class="media-name" title="${esc(m.name)}">${esc(m.name)}</div>
           <div class="media-meta">${esc(meta)}</div>
@@ -1428,6 +1449,22 @@ function updateMediaPanel() {
       </div>`
     })
     .join('')
+}
+
+async function toggleMediaFavorite(id) {
+  if (!state.projectId) return
+  const item = state.media.find((m) => m.id === id)
+  if (!item) return
+  const next = !item.favorite
+  try {
+    const res = await api.setMediaFavorite(state.projectId, id, next)
+    const idx = state.media.findIndex((m) => m.id === id)
+    if (idx >= 0) state.media[idx] = { ...state.media[idx], ...(res.media || {}), favorite: next }
+    updateMediaPanel()
+    showToast(next ? `Starred ${item.name}` : `Removed ${item.name} from favorites`, 'ok', 1800)
+  } catch (err) {
+    toastError(`Could not update favorite: ${err?.message || 'request failed'}`)
+  }
 }
 
 async function uploadFiles(files) {
@@ -2614,6 +2651,7 @@ async function loadProject(id) {
   state.project = data.project
   state.summary = data.summary
   state.media = data.media || []
+  state.mediaFilter = 'all'
   state.lastServerJson = JSON.stringify(data.project)
   state.timeMs = 0
   state.selection = null
@@ -3477,10 +3515,18 @@ function bindGlobalEvents() {
     uploadFiles(files)
   })
   $('#media-list').addEventListener('click', (e) => {
+    const favBtn = e.target.closest('[data-fav-id]')
+    if (favBtn) return toggleMediaFavorite(favBtn.dataset.favId)
     const btn = e.target.closest('[data-media-id]')
     if (!btn) return
     const media = state.media.find((m) => m.id === btn.dataset.mediaId)
     if (media) addMediaClip(media)
+  })
+  $('#media-filter')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-media-filter]')
+    if (!btn) return
+    state.mediaFilter = btn.dataset.mediaFilter === 'favorites' ? 'favorites' : 'all'
+    updateMediaPanel()
   })
   const drop = $('#media-drop')
   for (const evt of ['dragenter', 'dragover']) {

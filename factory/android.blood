@@ -1,0 +1,633 @@
+/// "ANDROID EDIT BAY" — second Hemocut promo: 8 shots, 40 s, 1920x1080 @ 30 fps,
+/// 120 BPM. Promotes the Android video editor built on Blood + OpenCode and
+/// debuts Media Favorites. Every frame is rendered by the Hemocut Blood engine;
+/// every footage card is composited in Blood; the soundtrack is synthesized in Blood.
+namespace hemocut_factory;
+
+// ---------------------------------------------------------------------------
+// Kinetic typography, transition and 3D helpers
+// ---------------------------------------------------------------------------
+
+fn kinetic_keys(
+    dur_ms: u64,
+    x: f64,
+    y: f64,
+    scale: f64,
+    from_x: f64,
+    from_y: f64,
+    from_scale: f64,
+) -> Vec<ClipKey> {
+    let keys: Vec<ClipKey> = []
+    let ox = x - (from_x - x) * 0.05
+    let oy = y - (from_y - y) * 0.05
+    let hold_end = if dur_ms > 620u64 { dur_ms - 220u64 } else { dur_ms / 2u64 }
+    keys.push(kc(0u64, from_x, from_y, from_scale, 0.0, 0.0))
+    keys.push(kc(170u64, ox, oy, scale * 1.08, 0.0, 1.0))
+    keys.push(kc(360u64, x, y, scale, 0.0, 1.0))
+    keys.push(kc(hold_end, x, y, scale, 0.0, 1.0))
+    keys.push(kc(dur_ms, x, y - 10.0, scale * 1.04, 0.0, 0.0))
+    keys
+}
+
+fn blitz_keys(dur_ms: u64, x: f64, y: f64, scale: f64) -> Vec<ClipKey> {
+    let keys: Vec<ClipKey> = []
+    let out_t = if dur_ms > 140u64 { dur_ms - 140u64 } else { dur_ms }
+    keys.push(kc(0u64, x, y - 14.0, scale * 0.66, 0.0, 0.0))
+    keys.push(kc(120u64, x, y, scale * 1.07, 0.0, 1.0))
+    keys.push(kc(290u64, x, y, scale, 0.0, 1.0))
+    keys.push(kc(out_t, x, y, scale, 0.0, 1.0))
+    keys.push(kc(dur_ms, x, y + 8.0, scale * 1.05, 0.0, 0.0))
+    keys
+}
+
+/// Full-frame gradient flash (lives on a video track, under the 3D scene + text).
+fn flash_clip(id: str, start_ms: u64, dur_ms: u64, c1: str, c2: str, peak: f64) -> Clip {
+    let keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 0.0, 1.0, 0.0, peak),
+        kc(dur_ms, 0.0, 0.0, 1.0, 0.0, 0.0),
+    ]
+    color_clip(id, "Flash", start_ms, dur_ms, c1, c2, keys)
+}
+
+/// Camera-space point -> world coordinates, matching engine/render.blood's
+/// `world_to_cam`. Used to park full-screen wipe bars right in front of the lens.
+fn cam_point(cam: Camera, cx: f64, cy: f64, dist: f64) -> (f64, f64, f64) {
+    let y0 = cy
+    let z0 = -dist
+    let a = cam.rx * 0.017453292519943295
+    let c = a.cos()
+    let s = a.sin()
+    let y1 = y0 * c - z0 * s
+    let z1 = y0 * s + z0 * c
+    let b = cam.ry * 0.017453292519943295
+    let cb = b.cos()
+    let sb = b.sin()
+    let x2 = cx * cb + z1 * sb
+    let z2 = -cx * sb + z1 * cb
+    (cam.x + x2, cam.y + y1, cam.z + z2)
+}
+
+/// Six tall colour bars that sweep across the lens as a 3D wipe. `mode == 0`
+/// covers the frame from the right; `mode == 1` exits to the left.
+fn wipe_objects(cam: Camera, start_ms: u64, wipe_ms: u64, tag: str, mode: u64) -> Vec<SceneObject> {
+    let objs: Vec<SceneObject> = []
+    let xs: [f64; 6] = [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75]
+    for i in 0..6u64 {
+        let base_x = xs[i]
+        let delay = i * 10u64
+        let sweep = 200u64
+        let s0 = if mode == 0u64 { 1.9 } else { 0.0 }
+        let s1 = if mode == 0u64 { 0.0 } else { -1.9 }
+        let (x0, y0, z0) = cam_point(cam, base_x + s0, 0.0, 0.85)
+        let (x1, y1, z1) = cam_point(cam, base_x + s1, 0.0, 0.85)
+        let keys: Vec<ObjectKey> = []
+        keys.push(ko(0u64, x0, y0, z0, cam.rx, cam.ry, 0.0, 0.44, 1.5, 0.05))
+        keys.push(ko(delay, x0, y0, z0, cam.rx, cam.ry, 0.0, 0.44, 1.5, 0.05))
+        keys.push(ko(delay + sweep, x1, y1, z1, cam.rx, cam.ry, 0.0, 0.44, 1.5, 0.05))
+        keys.push(ko(wipe_ms, x1, y1, z1, cam.rx, cam.ry, 0.0, 0.44, 1.5, 0.05))
+        let color = if i == 0u64 { "#ff2e51" } else if i == 1u64 { "#07070b" } else if i == 2u64 { "#ffb547" } else if i == 3u64 { "#07070b" } else if i == 4u64 { "#57e6ff" } else { "#8b6cff" }
+        let o = box("${tag}_$i", "Wipe bar", color, 1.0, x0, y0, z0, cam.rx, cam.ry, 0.0, 0.44, 1.5, 0.05, wipe_ms, keys)
+        o.start_ms = start_ms
+        objs.push(o)
+    }
+    objs
+}
+
+/// Turntable keys for a piece of the 3D play mark: the piece orbits the Y axis
+/// at `(base_x, base_y, base_z)` while keeping its in-plane tilt `rz`.
+fn play_piece_keys(
+    lx: f64,
+    ly: f64,
+    lz: f64,
+    rz: f64,
+    base_x: f64,
+    base_y: f64,
+    base_z: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+    dur_ms: u64,
+    steps: u64,
+    spin_turns: f64,
+) -> Vec<ObjectKey> {
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let yaw = 14.0 + 360.0 * spin_turns * u
+        let a = yaw * 0.017453292519943295
+        let s = if u < 0.12 {
+            0.06 + 1.22 * (u / 0.12)
+        } else if u < 0.26 {
+            1.28 - 0.28 * ((u - 0.12) / 0.14)
+        } else {
+            1.0 + 0.035 * (u * TAU * 2.0).sin()
+        }
+        let px = base_x + (lx * a.cos() + lz * a.sin()) * s
+        let pz = base_z - lx * a.sin() + lz * a.cos()
+        let py = base_y + ly * s + 0.06 * (a * 2.0).sin()
+        keys.push(ko(t, px, py, pz, 0.0, yaw, rz, sx * s, sy * s, sz * s))
+    }
+    keys
+}
+
+/// Spinning gyroscope bar for the Blood Engine shot.
+fn gyro_keys(
+    dur_ms: u64,
+    steps: u64,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+    axis: u64,
+    phase: f64,
+) -> Vec<ObjectKey> {
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let ang = phase + 360.0 * u
+        let wob = 18.0 * (u * TAU * 2.0).sin()
+        let rx = if axis == 0u64 { 22.0 } else if axis == 1u64 { ang } else if axis == 2u64 { 34.0 } else { wob }
+        let ry = if axis == 0u64 { ang } else if axis == 1u64 { wob } else if axis == 2u64 { ang } else { ang }
+        let rz = if axis == 2u64 { 0.0 } else { phase + ang * 0.5 }
+        keys.push(ko(t, cx, cy, cz, rx, ry, rz, sx, sy, sz))
+    }
+    keys
+}
+
+fn core_keys(dur_ms: u64, steps: u64, cx: f64, cy: f64, cz: f64, size: f64) -> Vec<ObjectKey> {
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let s = if u < 0.10 {
+            0.12 + 1.10 * (u / 0.10)
+        } else if u < 0.22 {
+            1.22 - 0.22 * ((u - 0.10) / 0.12)
+        } else {
+            1.0 + 0.07 * (u * TAU * 2.0).sin()
+        }
+        let ang = 360.0 * u
+        keys.push(ko(t, cx, cy, cz, ang * 0.6, ang, 0.0, size * s, size * s, size * s))
+    }
+    keys
+}
+
+/// One bar of the 3D sparkle star. All bars share a centre and spin around Z.
+fn sparkle_bar(
+    id: str,
+    name: str,
+    color: str,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    rz0: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
+    dur_ms: u64,
+) -> SceneObject {
+    let steps = 28u64
+    let keys: Vec<ObjectKey> = []
+    for i in 0..=steps {
+        let t = dur_ms * i / steps
+        let u = i.to_f64() / steps.to_f64()
+        let s = if u < 0.05 {
+            0.06 + 1.12 * (u / 0.05)
+        } else if u < 0.12 {
+            1.18 - 0.18 * ((u - 0.05) / 0.07)
+        } else {
+            1.0 + 0.05 * (u * TAU * 3.0).sin()
+        }
+        let ang = rz0 + 360.0 * u
+        keys.push(ko(t, cx, cy, cz, 0.0, 0.0, ang, sx * s, sy * s, sz * s))
+    }
+    box(id, name, color, 1.0, cx, cy, cz, 0.0, 0.0, rz0, sx, sy, sz, dur_ms, keys)
+}
+
+fn add_sparkle(mut objs: Vec<SceneObject>, dur_ms: u64) {
+    // An eight-point amber sparkle star hovering beside the favorites panel.
+    let cx = 3.62
+    let cy = 1.02
+    let cz = 0.35
+    objs.push(sparkle_bar("spark_v", "Spark vertical", "#ffb547", cx, cy, cz, 0.0, 0.15, 0.84, 0.15, dur_ms))
+    objs.push(sparkle_bar("spark_h", "Spark horizontal", "#ffb547", cx, cy, cz, 90.0, 0.15, 0.84, 0.15, dur_ms))
+    objs.push(sparkle_bar("spark_d1", "Spark diagonal rose", "#ff5c76", cx, cy, cz, 45.0, 0.12, 0.58, 0.12, dur_ms))
+    objs.push(sparkle_bar("spark_d2", "Spark diagonal cyan", "#57e6ff", cx, cy, cz, -45.0, 0.12, 0.58, 0.12, dur_ms))
+    objs.push(sparkle_bar("spark_core", "Spark core", "#f4f1ec", cx, cy, cz + 0.06, 0.0, 0.30, 0.30, 0.30, dur_ms))
+}
+
+fn ring_colors() -> Vec<str> {
+    let c: Vec<str> = []
+    c.push("#57e6ff")
+    c.push("#ffb547")
+    c.push("#8b6cff")
+    c.push("#6ee7a8")
+    c.push("#f4f1ec")
+    c.push("#ff5c76")
+    c
+}
+
+fn ring_names() -> Vec<str> {
+    let n: Vec<str> = []
+    n.push("Orbiter cyan")
+    n.push("Orbiter amber")
+    n.push("Orbiter violet")
+    n.push("Orbiter green")
+    n.push("Orbiter white")
+    n.push("Orbiter rose")
+    n
+}
+
+// ---------------------------------------------------------------------------
+// Shots (cuts on bar lines: 0, 4, 8, 14, 20, 26, 30, 34, 40 s)
+// ---------------------------------------------------------------------------
+
+/// 0-4 s: ANDROID -> VIDEO EDITOR -> HEMOCUT kinetic hook with a 3D play mark.
+fn shot_android_hook() -> Project {
+    let dur = 4000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#0b1e2e", 0.94, -1.55, -1.2, 34.0, 34.0))
+    objs.push(plane("runway", "Cyan runway", "#0b2c3c", 0.90, -1.52, 0.2, 2.0, 18.0))
+    for i in 0..10u64 {
+        let x = (i.to_f64() - 4.5) * 0.92
+        let z = -2.7 - 0.22 * (i % 3u64).to_f64()
+        let h = 1.05 + 0.5 * ((i * 7u64 + 3u64) % 5u64).to_f64()
+        let c = if i % 4u64 == 0u64 { "#57e6ff" } else if i % 4u64 == 1u64 { "#6ee7a8" } else if i % 4u64 == 2u64 { "#ffb547" } else { "#8b6cff" }
+        objs.push(pillar("apillar_$i", x, z, h, c, 90u64 + i * 45u64, dur, 0.32))
+    }
+    // 3D play triangle built from three boxes, spinning on a turntable.
+    let steps = 28u64
+    let p0 = play_piece_keys(-0.783, 0.0, 0.0, 0.0, 0.10, 0.10, 0.55, 0.35, 2.77, 0.35, dur, steps, 0.10)
+    let p1 = play_piece_keys(0.182, 0.692, 0.0, -35.6, 0.10, 0.10, 0.55, 2.37, 0.35, 0.35, dur, steps, 0.10)
+    let p2 = play_piece_keys(0.182, -0.692, 0.0, 35.6, 0.10, 0.10, 0.55, 2.37, 0.35, 0.35, dur, steps, 0.10)
+    objs.push(box("play_left", "Play left bar", "#ff2e51", 1.0, 0.10, 0.10, 0.55, 0.0, 0.0, 0.0, 0.35, 2.77, 0.35, dur, p0))
+    objs.push(box("play_top", "Play top bar", "#ffb547", 1.0, 0.10, 0.10, 0.55, 0.0, 0.0, 0.0, 2.37, 0.35, 0.35, dur, p1))
+    objs.push(box("play_bottom", "Play bottom bar", "#57e6ff", 1.0, 0.10, 0.10, 0.55, 0.0, 0.0, 0.0, 2.37, 0.35, 0.35, dur, p2))
+    let colors = ring_colors()
+    let names = ring_names()
+    add_orbit_ring(mut objs, "aring", colors, names, 8u64, dur, 20u64, 0.0, 0.42, -0.3, 3.25, 0.4, 0.32, 0.34, 1.25, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, 8.0, 2.0, 1.03, 0.5, 1.0),
+        kc(4000u64, -8.0, -2.0, 1.08, -0.5, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 1.25, z: 6.2, rx: -9.0, ry: 8.0, fov: 50.0 }
+    let wipes = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move wipes { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_bg", "Backdrop", [image_clip("c_bg", "Android backdrop", 0u64, dur, "backdrop_android", bg_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.82)]),
+        overlay_track("t_w1", "Word ANDROID", [text_clip("c_w1", "ANDROID", 0u64, 1080u64, "ANDROID", "#57e6ff", 0.0, -20.0, 6.0, slam_keys(1080u64, 0.0, -20.0, 6.0, 8.6))]),
+        overlay_track("t_w2", "Word VIDEO EDITOR", [text_clip("c_w2", "VIDEO EDITOR", 1040u64, 1120u64, "VIDEO EDITOR", "#f4f1ec", 0.0, -20.0, 4.2, slam_keys(1120u64, 0.0, -20.0, 4.2, 6.2))]),
+        overlay_track("t_w3", "Word HEMOCUT", [text_clip("c_w3", "HEMOCUT", 2120u64, 1880u64, "HEMOCUT", "#f4f1ec", 0.0, -120.0, 6.2, slam_keys(1880u64, 0.0, -120.0, 6.2, 8.8))]),
+        overlay_track("t_sub", "Sub", [text_clip("c_sub", "Built on Blood", 2320u64, 1650u64, "BUILT ON BLOOD + OPENCODE", "#ffb547", 0.0, 190.0, 1.9, kinetic_keys(1650u64, 0.0, 190.0, 1.9, 0.0, 240.0, 1.4))]),
+        overlay_track("t_kick", "Kick", [text_clip("c_kick", "Open source android", 2580u64, 1400u64, "OPEN SOURCE // ANDROID EDIT BAY", "#6ee7a8", 0.0, 270.0, 1.3, fade_keys(1400u64, 1400u64, 0.0, 270.0, 1.3, 180u64, 180u64, 1.1))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Android edit bay", 180u64, 3700u64, "ANDROID EDIT BAY // v0.1", "#ffb547", 0.0, -478.0, 1.25, fade_keys(3700u64, 3700u64, 0.0, -478.0, 1.25, 200u64, 200u64, 1.1))]),
+    ]
+    Project {
+        name: "01 Hook - Android Edit Bay", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#040910", background2: "#0c1a2b", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 4-8 s: HEMOCUT reveal from behind the bar wipe, with kinetic ANDROID VIDEO EDITOR.
+fn shot_android_reveal() -> Project {
+    let dur = 4000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#111b38", 0.94, -1.5, -0.6, 36.0, 36.0))
+    objs.push(plane("runway", "Amber runway", "#33230f", 0.9, -1.47, 0.2, 2.2, 20.0))
+    for i in 0..8u64 {
+        let x = (i.to_f64() - 3.5) * 1.05
+        let h = 0.7 + 0.42 * ((i * 3u64 + 1u64) % 4u64).to_f64()
+        let c = if i % 2u64 == 0u64 { "#1d3a5c" } else { "#4a2b5e" }
+        objs.push(pillar("bg_pillar_$i", x, -3.1, h, c, 80u64 + i * 45u64, dur, 0.3))
+    }
+    let h_objs = h_mark_objects(dur, 28u64, 16.0, -22.0, 8.0, 0.30, 1.10, 0.85)
+    for o in move h_objs { objs.push(o) }
+    let colors = ring_colors()
+    let names = ring_names()
+    add_orbit_ring(mut objs, "ring", colors, names, 9u64, dur, 20u64, 0.0, 0.42, -0.15, 2.8, 0.0, 0.34, 0.35, 1.15, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, 6.0, 2.0, 1.02, 0.4, 1.0),
+        kc(4000u64, -6.0, -2.0, 1.07, -0.4, 1.0),
+    ]
+    let w_android = text_clip("c_android", "ANDROID", 880u64, 2520u64, "ANDROID", "#6ee7a8", -350.0, 420.0, 2.0, kinetic_keys(2520u64, -350.0, 420.0, 2.0, -350.0, 500.0, 1.1))
+    let w_video = text_clip("c_video", "VIDEO", 1100u64, 2300u64, "VIDEO", "#57e6ff", 0.0, 420.0, 2.0, kinetic_keys(2300u64, 0.0, 420.0, 2.0, 0.0, 500.0, 1.1))
+    let w_editor = text_clip("c_editor", "EDITOR", 1320u64, 2080u64, "EDITOR", "#ffb547", 350.0, 420.0, 2.0, kinetic_keys(2080u64, 350.0, 420.0, 2.0, 350.0, 500.0, 1.1))
+
+    let cam = Camera { x: 0.0, y: 1.25, z: 6.2, rx: -9.0, ry: 10.0, fov: 50.0 }
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Amber backdrop", 0u64, dur, "backdrop_amber", bg_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash", 140u64, 300u64, "#ffb547", "#ff2e51", 0.62)]),
+        overlay_track("t_ghost", "Title shadow", [text_clip("c_ghost", "HEMOCUT shadow", 160u64, 3700u64, "HEMOCUT", "#c8102e", 10.0, -342.0, 6.3, slam_keys(3700u64, 10.0, -342.0, 6.3, 9.0))]),
+        overlay_track("t_title", "Title", [text_clip("c_logo", "HEMOCUT", 200u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -352.0, 6.3, slam_keys(3700u64, 0.0, -352.0, 6.3, 9.0))]),
+        overlay_track("t_word_a", "Word ANDROID", [w_android]),
+        overlay_track("t_word_v", "Word VIDEO", [w_video]),
+        overlay_track("t_word_e", "Word EDITOR", [w_editor]),
+        overlay_track("t_kick", "Kicker", [text_clip("c_kicker", "Blood + OpenCode", 1700u64, 1900u64, "BLOOD ENGINE + OPENCODE DIRECTOR", "#f4f1ec", 0.0, 486.0, 1.35, fade_keys(1900u64, 1900u64, 0.0, 486.0, 1.35, 200u64, 200u64, 1.1))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Open source android", 420u64, 3300u64, "OPEN SOURCE // ANDROID // BLOOD", "#8b6cff", 0.0, -478.0, 1.25, fade_keys(3300u64, 3300u64, 0.0, -478.0, 1.25, 200u64, 200u64, 1.1))]),
+    ]
+    Project {
+        name: "02 Reveal - Android Video Editor", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#060912", background2: "#1b1018", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 8-14 s: BLOOD ENGINE gyroscope + feature word blitz.
+fn shot_blood_engine() -> Project {
+    let dur = 6000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#0b1f1b", 0.94, -1.55, -0.6, 36.0, 36.0))
+    objs.push(plane("runway", "Teal runway", "#0d2e28", 0.9, -1.52, 0.2, 2.2, 20.0))
+    let g0 = gyro_keys(dur, 26u64, 0.0, 0.35, 0.0, 4.2, 0.18, 0.18, 0u64, 0.0)
+    let g1 = gyro_keys(dur, 26u64, 0.0, 0.35, 0.0, 0.18, 4.2, 0.18, 1u64, 40.0)
+    let g2 = gyro_keys(dur, 26u64, 0.0, 0.35, 0.0, 0.18, 0.18, 3.8, 2u64, 80.0)
+    let ck = core_keys(dur, 26u64, 0.0, 0.35, 0.0, 0.95)
+    objs.push(box("gyro_a", "Gyro crimson", "#ff2e51", 1.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.0, 4.2, 0.18, 0.18, dur, g0))
+    objs.push(box("gyro_b", "Gyro cyan", "#57e6ff", 1.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.0, 0.18, 4.2, 0.18, dur, g1))
+    objs.push(box("gyro_c", "Gyro violet", "#8b6cff", 1.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.0, 0.18, 0.18, 3.8, dur, g2))
+    objs.push(box("gyro_core", "Engine core", "#ffb547", 1.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.0, 0.95, 0.95, 0.95, dur, ck))
+    let colors = ring_colors()
+    let names = ring_names()
+    add_orbit_ring(mut objs, "ering", colors, names, 8u64, dur, 24u64, 0.0, 0.38, -0.2, 3.0, 0.6, 0.30, 0.30, -1.1, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, -6.0, 2.0, 1.03, -0.4, 1.0),
+        kc(6000u64, 6.0, -2.0, 1.08, 0.4, 1.0),
+    ]
+    let blitz: Vec<Clip> = []
+    blitz.push(text_clip("c_val", "VALIDATE", 3000u64, 750u64, "VALIDATE", "#57e6ff", 0.0, -8.0, 4.5, blitz_keys(750u64, 0.0, -8.0, 4.5)))
+    blitz.push(text_clip("c_key", "KEYFRAME", 3750u64, 750u64, "KEYFRAME", "#ffb547", 0.0, -8.0, 4.5, blitz_keys(750u64, 0.0, -8.0, 4.5)))
+    blitz.push(text_clip("c_comp", "COMPOSITE", 4500u64, 750u64, "COMPOSITE", "#f4f1ec", 0.0, -8.0, 4.2, blitz_keys(750u64, 0.0, -8.0, 4.2)))
+    blitz.push(text_clip("c_rend", "RENDER", 5250u64, 750u64, "RENDER", "#ff2e51", 0.0, -8.0, 4.8, blitz_keys(750u64, 0.0, -8.0, 4.8)))
+
+    let cam = Camera { x: 0.0, y: 1.05, z: 6.4, rx: -7.0, ry: 6.0, fov: 50.0 }
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Teal backdrop", 0u64, dur, "backdrop_teal", bg_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 160u64, 280u64, "#f4f1ec", "#57e6ff", 0.60),
+            flash_clip("flash_b", 2960u64, 240u64, "#f4f1ec", "#ffb547", 0.58),
+        ]),
+        overlay_track("t_main", "Title", [text_clip("c_engine", "BLOOD ENGINE", 150u64, 2810u64, "BLOOD ENGINE", "#f4f1ec", 0.0, -330.0, 4.4, slam_keys(2810u64, 0.0, -330.0, 4.4, 6.4))]),
+        overlay_track("t_sub", "Sub", [text_clip("c_sub", "Every edit every frame", 500u64, 2350u64, "EVERY EDIT // EVERY FRAME", "#57e6ff", 0.0, 402.0, 1.8, fade_keys(2350u64, 2350u64, 0.0, 402.0, 1.8, 200u64, 200u64, 1.5))]),
+        overlay_track("t_kick", "Kick", [text_clip("c_kick", "Keyframes 3D titles 4K60", 820u64, 2000u64, "KEYFRAMES // 3D // TITLES // 4K60", "#ffb547", 0.0, 462.0, 1.3, fade_keys(2000u64, 2000u64, 0.0, 462.0, 1.3, 200u64, 200u64, 1.1))]),
+        overlay_track("t_blitz", "Feature blitz", blitz),
+        overlay_track("t_blitz_tag", "Blitz tag", [text_clip("c_btag", "One engine", 3050u64, 2800u64, "ONE ENGINE // ZERO GUESSWORK", "#6ee7a8", 0.0, -430.0, 1.4, fade_keys(2800u64, 2800u64, 0.0, -430.0, 1.4, 200u64, 200u64, 1.15))]),
+    ]
+    Project {
+        name: "03 Blood Engine", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#040a0a", background2: "#0a1817", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 14-20 s: OPENCODE DIRECTOR — split kinetic title over the plan/apply footage.
+fn shot_opencode_director() -> Project {
+    let dur = 6000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, -10.0, 8.0, 1.06, -0.7, 1.0),
+        kc(3000u64, 2.0, 0.0, 1.08, 0.0, 1.0),
+        kc(6000u64, 10.0, -8.0, 1.10, 0.6, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }
+    let objs = corner_cubes(dur, "#57e6ff", "#ffb547", 0.46)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Director footage", [image_clip("c_director", "Director pair", 0u64, dur, "director_pair", img_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash", 160u64, 260u64, "#57e6ff", "#8b6cff", 0.52)]),
+        overlay_track("t_w1", "Word OPENCODE", [text_clip("c_open", "OPENCODE", 140u64, 5600u64, "OPENCODE", "#57e6ff", -320.0, -430.0, 3.4, kinetic_keys(5600u64, -320.0, -430.0, 3.4, -1080.0, -430.0, 1.35))]),
+        overlay_track("t_w2", "Word DIRECTOR", [text_clip("c_dir", "DIRECTOR", 320u64, 5420u64, "DIRECTOR", "#f4f1ec", 330.0, -430.0, 3.4, kinetic_keys(5420u64, 330.0, -430.0, 3.4, 1080.0, -430.0, 1.35))]),
+        overlay_track("t_sub", "Flow", [text_clip("c_flow", "Prompt plan apply", 650u64, 5050u64, "PROMPT > PLAN > APPLY", "#57e6ff", 0.0, 436.0, 2.1, fade_keys(5050u64, 5050u64, 0.0, 436.0, 2.1, 220u64, 220u64, 1.7))]),
+        overlay_track("t_kick", "Kicker", [text_clip("c_apply", "Tap apply", 1050u64, 4600u64, "NOTHING CHANGES UNTIL YOU TAP APPLY", "#6ee7a8", 0.0, 492.0, 1.25, fade_keys(4600u64, 4600u64, 0.0, 492.0, 1.25, 220u64, 220u64, 1.1))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "AI director", 250u64, 5450u64, "AI DIRECTOR // OPENCODE GO", "#ffb547", 0.0, -498.0, 1.2, fade_keys(5450u64, 5450u64, 0.0, -498.0, 1.2, 220u64, 220u64, 1.05))]),
+    ]
+    Project {
+        name: "04 OpenCode Director", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#05070d", background2: "#0a0c1c", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 20-26 s: BUILT FOR ANDROID — mobile trio with ANDROID EDIT BAY kinetic title.
+fn shot_android_pocket() -> Project {
+    let dur = 6000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 7.0, 1.04, -0.5, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.07, 0.0, 1.0),
+        kc(6000u64, 0.0, -7.0, 1.10, 0.5, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }
+    let objs = corner_cubes(dur, "#6ee7a8", "#57e6ff", 0.44)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Android mobile footage", [image_clip("c_mobile", "Mobile trio android", 0u64, dur, "mobile_trio_android", img_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash", 140u64, 280u64, "#6ee7a8", "#57e6ff", 0.56)]),
+        overlay_track("t_w1", "Word ANDROID", [text_clip("c_android", "ANDROID", 180u64, 5500u64, "ANDROID", "#6ee7a8", -372.0, -420.0, 3.5, kinetic_keys(5500u64, -372.0, -420.0, 3.5, -1040.0, -420.0, 1.3))]),
+        overlay_track("t_w2", "Word EDIT BAY", [text_clip("c_editbay", "EDIT BAY", 380u64, 5300u64, "EDIT BAY", "#f4f1ec", 312.0, -420.0, 3.5, kinetic_keys(5300u64, 312.0, -420.0, 3.5, 1040.0, -420.0, 1.3))]),
+        overlay_track("t_sub", "Touch", [text_clip("c_touch", "Touch timeline", 650u64, 5000u64, "TOUCH TIMELINE // AI DIRECTOR // 3D SCENE", "#57e6ff", 0.0, 446.0, 1.5, fade_keys(5000u64, 5000u64, 0.0, 446.0, 1.5, 220u64, 220u64, 1.3))]),
+        overlay_track("t_kick", "Kick", [text_clip("c_termux", "Termux PWA", 1200u64, 4500u64, "TERMUX + PWA // PHONE FIRST", "#ffb547", 0.0, 496.0, 1.25, fade_keys(4500u64, 4500u64, 0.0, 496.0, 1.25, 220u64, 220u64, 1.1))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Blood on Android", 200u64, 5500u64, "BLOOD ON ANDROID // OPEN SOURCE", "#8b6cff", 0.0, -498.0, 1.25, fade_keys(5500u64, 5500u64, 0.0, -498.0, 1.25, 220u64, 220u64, 1.1))]),
+    ]
+    Project {
+        name: "05 Android Edit Bay", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#040a09", background2: "#0b1420", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 26-30 s: MEDIA FAVORITES feature reveal with the favorites panel and 3D sparkle.
+fn shot_media_favorites() -> Project {
+    let dur = 4000u64
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, -10.0, 6.0, 1.10, -0.4, 1.0),
+        kc(2000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
+        kc(4000u64, 10.0, -5.0, 1.12, 0.4, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }
+    let objs: Vec<SceneObject> = []
+    let cc = corner_cubes(dur, "#ffb547", "#ff2e51", 0.38)
+    for o in move cc { objs.push(o) }
+    add_sparkle(mut objs, dur)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Favorites panel", [image_clip("c_fav", "Favorites panel", 0u64, dur, "favorites_panel", img_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 160u64, 240u64, "#ffb547", "#ff2e51", 0.56),
+            flash_clip("flash_b", 1960u64, 220u64, "#f4f1ec", "#ffb547", 0.46),
+        ]),
+        overlay_track("t_title_a", "Title A", [text_clip("c_fav_a", "MEDIA FAVORITES", 130u64, 1900u64, "MEDIA FAVORITES", "#f4f1ec", 0.0, -420.0, 3.5, slam_keys(1900u64, 0.0, -420.0, 3.5, 5.2))]),
+        overlay_track("t_title_b", "Title B", [text_clip("c_fav_b", "STAR IT KEEP IT", 2000u64, 1900u64, "STAR IT. KEEP IT.", "#ffb547", 0.0, -420.0, 3.8, slam_keys(1900u64, 0.0, -420.0, 3.8, 5.4))]),
+        overlay_track("t_sub_a", "Sub A", [text_clip("c_sub_a", "Star your best shots", 360u64, 1520u64, "STAR YOUR BEST SHOTS", "#57e6ff", 0.0, 468.0, 1.8, fade_keys(1520u64, 1520u64, 0.0, 468.0, 1.8, 180u64, 180u64, 1.5))]),
+        overlay_track("t_sub_b", "Sub B", [text_clip("c_sub_b", "Filter to favorites", 2140u64, 1700u64, "FILTER TO FAVORITES IN ONE TAP", "#57e6ff", 0.0, 468.0, 1.7, fade_keys(1700u64, 1700u64, 0.0, 468.0, 1.7, 180u64, 180u64, 1.4))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "New media library", 180u64, 3650u64, "NEW // MEDIA LIBRARY", "#6ee7a8", 0.0, -498.0, 1.3, fade_keys(3650u64, 3650u64, 0.0, -498.0, 1.3, 200u64, 200u64, 1.1))]),
+    ]
+    Project {
+        name: "06 Media Favorites", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#09060a", background2: "#1c1208", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 30-34 s: 3D scene -> 4K60 export, with a mid-shot slash wipe and kinetic titles.
+fn shot_android_export() -> Project {
+    let dur = 4000u64
+    let keys_a: Vec<ClipKey> = [
+        kc(0u64, 6.0, 5.0, 1.06, -0.5, 1.0),
+        kc(2000u64, -6.0, -4.0, 1.09, 0.5, 1.0),
+    ]
+    let keys_b: Vec<ClipKey> = [
+        kc(0u64, -6.0, 5.0, 1.06, 0.5, 1.0),
+        kc(2000u64, 6.0, -4.0, 1.09, -0.5, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }
+    let objs = corner_cubes(dur, "#6ee7a8", "#ffb547", 0.42)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let wm0 = wipe_objects(cam, 1700u64, 300u64, "wipe_mid_in", 0u64)
+    for o in move wm0 { objs.push(o) }
+    let wm1 = wipe_objects(cam, 2000u64, 300u64, "wipe_mid_out", 1u64)
+    for o in move wm1 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+    let footage: Vec<Clip> = []
+    footage.push(image_clip("c_scene_pair", "Scene duo", 0u64, 2000u64, "scene_duo", keys_a))
+    footage.push(image_clip("c_export_pair", "Export pair 4K", 2000u64, 2000u64, "export_pair", keys_b))
+    let heads: Vec<Clip> = []
+    heads.push(text_clip("c_scene", "3D IN YOUR POCKET", 150u64, 1800u64, "3D IN YOUR POCKET", "#f4f1ec", 0.0, -445.0, 3.0, slam_keys(1800u64, 0.0, -445.0, 3.0, 4.2)))
+    heads.push(text_clip("c_export", "4K60 EXPORT", 2160u64, 1720u64, "4K60 EXPORT", "#f4f1ec", 0.0, -445.0, 4.2, slam_keys(1720u64, 0.0, -445.0, 4.2, 5.8)))
+    let subs: Vec<Clip> = []
+    subs.push(text_clip("c_scene_sub", "Boxes planes keyframed lit", 320u64, 1600u64, "BOXES + PLANES // KEYFRAMED // LIT", "#ffb547", 0.0, 462.0, 1.45, fade_keys(1600u64, 1600u64, 0.0, 462.0, 1.45, 180u64, 180u64, 1.2)))
+    subs.push(text_clip("c_export_sub", "4K60 from your Android", 2300u64, 1600u64, "4K UHD // 60 FPS // FROM YOUR ANDROID", "#57e6ff", 0.0, 462.0, 1.4, fade_keys(1600u64, 1600u64, 0.0, 462.0, 1.4, 180u64, 180u64, 1.15)))
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Scene and export footage", footage),
+        video_track("t_flash", "Flash", [flash_clip("flash", 130u64, 240u64, "#6ee7a8", "#57e6ff", 0.50)]),
+        overlay_track("t_heads", "Headers", heads),
+        overlay_track("t_subs", "Subtitles", subs),
+    ]
+    Project {
+        name: "07 3D Scene and 4K60 Export", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#040a0c", background2: "#0b141a", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+/// 34-40 s: end card — H mark, orbit rings, ANDROID VIDEO EDITOR, BLOOD + OPENCODE, repo URL.
+fn shot_android_end() -> Project {
+    let dur = 6000u64
+    let objs: Vec<SceneObject> = []
+    objs.push(plane("floor", "Grid floor", "#13203c", 0.94, -1.5, -0.6, 38.0, 38.0))
+    objs.push(plane("runway", "Cyan runway", "#0f3040", 0.9, -1.47, 0.2, 2.2, 22.0))
+    for i in 0..8u64 {
+        let x = (i.to_f64() - 3.5) * 1.0
+        let h = 0.8 + 0.45 * ((i * 5u64 + 2u64) % 4u64).to_f64()
+        let c = if i % 2u64 == 0u64 { "#1a2d5e" } else { "#12404a" }
+        objs.push(pillar("end_pillar_$i", x, -3.2, h, c, 80u64 + i * 40u64, dur, 0.30))
+    }
+    let h_objs = h_mark_objects(dur, 36u64, 12.0, -26.0, 8.0, 0.26, 1.06, 0.9)
+    for o in move h_objs { objs.push(o) }
+    let colors = ring_colors()
+    let names = ring_names()
+    add_orbit_ring(mut objs, "inner", colors, names, 6u64, dur, 30u64, 0.0, 0.35, -0.2, 2.35, 0.2, 0.32, 0.36, 1.0, 1.0)
+    add_orbit_ring(mut objs, "outer", colors, names, 6u64, dur, 30u64, 0.0, 0.50, -0.1, 3.05, 1.0, 0.30, 0.30, -0.8, 1.0)
+
+    let bg_keys: Vec<ClipKey> = [
+        kc(0u64, 0.0, 4.0, 1.02, -0.3, 1.0),
+        kc(6000u64, 0.0, -4.0, 1.08, 0.3, 1.0),
+    ]
+    let cam = Camera { x: 0.0, y: 1.3, z: 6.2, rx: -9.0, ry: 8.0, fov: 50.0 }
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let tracks: Vec<Track> = [
+        video_track("t_backdrop", "Backdrop", [image_clip("c_bg", "Android backdrop", 0u64, dur, "backdrop_android", bg_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#57e6ff", 0.72),
+            flash_clip("flash_b", 3980u64, 260u64, "#ffb547", "#ff2e51", 0.52),
+        ]),
+        overlay_track("t_title", "Title", [text_clip("c_brand", "HEMOCUT", 180u64, 5600u64, "HEMOCUT", "#f4f1ec", 0.0, -350.0, 6.4, slam_keys(5600u64, 0.0, -350.0, 6.4, 9.0))]),
+        overlay_track("t_tag", "Tagline", [text_clip("c_end_tag", "Android video editor", 700u64, 5150u64, "ANDROID VIDEO EDITOR", "#57e6ff", 0.0, 372.0, 2.2, fade_keys(5150u64, 5150u64, 0.0, 372.0, 2.2, 220u64, 260u64, 1.7))]),
+        overlay_track("t_kick", "Kicker", [text_clip("c_end_kick", "Blood + OpenCode", 1050u64, 4800u64, "BLOOD ENGINE + OPENCODE DIRECTOR", "#ffb547", 0.0, 438.0, 1.55, fade_keys(4800u64, 4800u64, 0.0, 438.0, 1.55, 220u64, 240u64, 1.25))]),
+        overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 4100u64, 1750u64, "github.com/jesseakc/hemocut", "#f4f1ec", 0.0, 492.0, 1.25, fade_keys(1750u64, 1750u64, 0.0, 492.0, 1.25, 180u64, 180u64, 1.08))]),
+        overlay_track("t_top", "Top tag", [text_clip("c_end_top", "Open source MIT", 400u64, 5400u64, "OPEN SOURCE // MIT // v0.1", "#8b6cff", 0.0, -482.0, 1.25, fade_keys(5400u64, 5400u64, 0.0, -482.0, 1.25, 220u64, 220u64, 1.1))]),
+    ]
+    Project {
+        name: "08 End Card - Android Edit Bay", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        background: "#050710", background2: "#0b1626", tracks,
+        scene: Scene { camera: cam, objects: objs },
+    }
+}
+
+fn creative_brief_android() -> str {
+    let b = "# Hemocut Android Edit Bay promo - generated creative brief\n\n"
+    b.push("Title: ANDROID EDIT BAY - Hemocut x Blood x OpenCode\n")
+    b.push("Format: 1920x1080, 30 fps, 40 s, 120 BPM, 8 shots, H.264 + AAC\n")
+    b.push("Engine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\n")
+    b.push("Palette: ink #07070b, crimson #ff2e51, amber #ffb547, cyan #57e6ff, violet #8b6cff, green #6ee7a8, paper #f4f1ec\n")
+    b.push("Shots: 01 Hook (Android -> Video Editor -> Hemocut) | 02 Reveal (H mark + kinetic ANDROID VIDEO EDITOR) | 03 Blood Engine (gyroscope + VALIDATE/KEYFRAME/COMPOSITE/RENDER blitz) | 04 OpenCode Director | 05 Android Edit Bay | 06 Media Favorites | 07 3D Scene + 4K60 Export | 08 End Card\n")
+    b
+}
+
+pub fn build_android(out_dir: str, assets_dir: str, footage_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { Error } {
+    let media_dir = "$out_dir/media"
+    let shots_dir = "$out_dir/shots"
+    mkdirs(media_dir)?
+    mkdirs(shots_dir)?
+
+    std.sys.Stdio.eprintln("factory: compositing Android edit-bay assets...")
+    make_backdrop(media_dir, "backdrop_android", 1u64)?
+    make_backdrop(media_dir, "backdrop_amber", 2u64)?
+    make_backdrop(media_dir, "backdrop_teal", 3u64)?
+    make_favorites_panel(assets_dir, footage_dir, media_dir, "favorites_panel", 2u64)?
+    make_director_pair(assets_dir, footage_dir, media_dir, "director_pair", 1u64, "#57e6ff", "#6ee7a8")?
+    make_scene_duo(assets_dir, footage_dir, media_dir, "scene_duo", 1u64, "#ffb547", "#8b6cff")?
+    make_export_pair(assets_dir, footage_dir, media_dir, "export_pair", 0u64, "#ff2e51", "#57e6ff")?
+    make_mobile_trio(assets_dir, footage_dir, media_dir, "mobile_trio_android", 1u64, "#6ee7a8", "#57e6ff", "#ffb547")?
+
+    std.sys.Stdio.eprintln("factory: writing 8 Android edit-bay shot projects...")
+    write_shot(shots_dir, "01_hook", 4000u64, shot_android_hook())?
+    write_shot(shots_dir, "02_reveal", 4000u64, shot_android_reveal())?
+    write_shot(shots_dir, "03_blood", 6000u64, shot_blood_engine())?
+    write_shot(shots_dir, "04_director", 6000u64, shot_opencode_director())?
+    write_shot(shots_dir, "05_android", 6000u64, shot_android_pocket())?
+    write_shot(shots_dir, "06_favorites", 4000u64, shot_media_favorites())?
+    write_shot(shots_dir, "07_export", 4000u64, shot_android_export())?
+    write_shot(shots_dir, "08_end", 6000u64, shot_android_end())?
+
+    let plan = "id\tdur_ms\tfps\twidth\theight\tproject\tvideo\n"
+    plan.push("01_hook\t4000\t30\t1920\t1080\tshots/01_hook.json\tshots/01_hook.mp4\n")
+    plan.push("02_reveal\t4000\t30\t1920\t1080\tshots/02_reveal.json\tshots/02_reveal.mp4\n")
+    plan.push("03_blood\t6000\t30\t1920\t1080\tshots/03_blood.json\tshots/03_blood.mp4\n")
+    plan.push("04_director\t6000\t30\t1920\t1080\tshots/04_director.json\tshots/04_director.mp4\n")
+    plan.push("05_android\t6000\t30\t1920\t1080\tshots/05_android.json\tshots/05_android.mp4\n")
+    plan.push("06_favorites\t4000\t30\t1920\t1080\tshots/06_favorites.json\tshots/06_favorites.mp4\n")
+    plan.push("07_export\t4000\t30\t1920\t1080\tshots/07_export.json\tshots/07_export.mp4\n")
+    plan.push("08_end\t6000\t30\t1920\t1080\tshots/08_end.json\tshots/08_end.mp4\n")
+    write_bytes("$out_dir/plan.tsv", std.bytes.of_str(plan))?
+    write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(creative_brief_android()))?
+    std.sys.Stdio.eprintln("factory: synthesizing 40 s soundtrack in Blood...")
+    write_soundtrack("$out_dir/soundtrack.wav", 40_000u64)?
+    std.sys.Stdio.eprintln("factory: 8 media frames, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
+}
