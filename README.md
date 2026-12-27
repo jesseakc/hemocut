@@ -40,7 +40,7 @@ and every sound is synthesized in Blood:
 
 Full creative brief, shot list, reusable prompts, and tuning guide:
 [`factory/PROMPT.md`](factory/PROMPT.md) · [`factory/README.md`](factory/README.md).
-**[▶ Watch / download `hemocut-promo.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v1/hemocut-promo.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
+**[▶ Watch / download `hemocut-promo-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v1/hemocut-promo-1080p.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
 
 ## What it does today
 
