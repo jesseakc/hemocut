@@ -7,9 +7,9 @@ cards, screenshot plates and 3D objects are composited in Blood.
 
 | Drop | File | Hook | Best slot |
 | --- | --- | --- | --- |
-| 1 | `factory/out/shorts/short-01-content-factory.mp4` | `CONTENT` → `FACTORY` → `3 POSTS A DAY` over the mobile stage; then `ZOOM. KEYFRAME. CUT.` over the timeline phone; end card `SHARE THE REPO`. | Morning (8–10 am) |
+| 1 | `factory/out/shorts/short-01-content-factory.mp4` | `CONTENT` → `FACTORY` → `3 POSTS A DAY` over the mobile stage; `ZOOM. KEYFRAME. CUT.`; then a clay blob is pressed and molded into a clay **H** mark; flying 3D cubes throughout; end card `SHARE THE REPO`. | Morning (8–10 am) |
 | 2 | `factory/out/shorts/short-02-media-favorites.mp4` | `MEDIA FAVORITES` → `STAR IT.` over the real favorites panel; `FILTER IT.` + `KEEP THE BEST.`; end card `SHARE THE REPO`. | Midday (12–2 pm) |
-| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | `ANDROID` → `EDIT BAY` over the Android Director phone; `MAKE IT MOVE.`; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
+| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | `ANDROID` → `EDIT BAY` over the Android Director phone; `MAKE IT MOVE.`; clay blob pressed into a clay **H** mark + flying cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
 
 Each short also ships a poster at `factory/out/shorts/<name>-poster.png`
 (10.6 s, end card with the repo URL). Landscape companion:

@@ -36,6 +36,35 @@ fn v_names() -> Vec<str> {
     n
 }
 
+fn v_focal(cam: Camera) -> f64 {
+    960.0 / (cam.fov * 0.5 * 0.017453292519943295).tan()
+}
+
+/// Flying 3D object for the vertical frame (centre 540,960).
+fn v_fly(
+    cam: Camera,
+    id: str,
+    start_ms: u64,
+    dur_ms: u64,
+    color: str,
+    w_px: f64,
+    h_px: f64,
+    d_px: f64,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+    arc: f64,
+    depth: f64,
+    spin_turns: f64,
+) -> SceneObject {
+    fly_object_px(cam, 540.0, 960.0, v_focal(cam), id, start_ms, dur_ms, color, w_px, h_px, d_px, x0, y0, x1, y1, arc, depth, spin_turns)
+}
+
+fn v_clay(cam: Camera, start_ms: u64, dur_ms: u64) -> Vec<SceneObject> {
+    clay_press_objects(cam, 540.0, 960.0, v_focal(cam), 540.0, 950.0, 2.0, 1.12, start_ms, dur_ms)
+}
+
 fn v_corner_cubes(dur_ms: u64, color_a: str, color_b: str, size: f64) -> Vec<SceneObject> {
     let objs: Vec<SceneObject> = []
     let k1 = orbit_keys(dur_ms, 16u64, -1.24, 2.02, 0.05, 0.22, 0.3, 0.08, 1.0, 24.0, 8.0, size, size, size)
@@ -104,6 +133,9 @@ fn short1_a() -> Project {
         kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
         kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly1a_1", 280u64, 520u64, "#57e6ff", 140.0, 140.0, 140.0, -160.0, 1660.0, 1240.0, 300.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "fly1a_2", 1450u64, 520u64, "#ffb547", 120.0, 120.0, 34.0, 1240.0, 1520.0, -160.0, 340.0, 90.0, 1.35, -1.5))
+    objs.push(v_fly(cam, "fly1a_3", 2620u64, 500u64, "#ff2e51", 110.0, 110.0, 110.0, -160.0, 260.0, 1240.0, 1650.0, 70.0, 1.20, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Timeline phone", [image_clip_sized("c_phone", "Mobile timeline stage", 0u64, dur, "v_phone_timeline", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80)]),
@@ -135,6 +167,12 @@ fn short1_b() -> Project {
         kc(3000u64, 0.0, 0.0, 1.02, 0.0, 1.0),
         kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly1b_1", 220u64, 520u64, "#8b6cff", 130.0, 130.0, 130.0, -160.0, 360.0, 1240.0, 1460.0, -80.0, 1.22, 1.4))
+    objs.push(v_fly(cam, "fly1b_2", 1080u64, 520u64, "#ffb547", 115.0, 115.0, 32.0, 1240.0, 340.0, -160.0, 1500.0, 80.0, 1.32, -1.5))
+    let clay_b = v_clay(cam, 1900u64, 1800u64)
+    for o in move clay_b { objs.push(o) }
+    objs.push(v_fly(cam, "fly1b_3", 3150u64, 480u64, "#57e6ff", 90.0, 90.0, 90.0, 470.0, 890.0, -160.0, 260.0, 60.0, 1.20, 1.6))
+    objs.push(v_fly(cam, "fly1b_4", 3180u64, 480u64, "#6ee7a8", 90.0, 90.0, 90.0, 610.0, 910.0, 1240.0, 1560.0, -60.0, 1.25, -1.4))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flashes", [
@@ -156,6 +194,9 @@ fn short1_c() -> Project {
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
 
+    objs.push(v_fly(cam, "fly1c_1", 480u64, 580u64, "#57e6ff", 130.0, 130.0, 130.0, -160.0, 520.0, 1240.0, 1380.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "fly1c_2", 1250u64, 560u64, "#ffb547", 110.0, 110.0, 32.0, 1240.0, 1480.0, -160.0, 420.0, 80.0, 1.36, -1.5))
+    objs.push(v_fly(cam, "fly1c_3", 2150u64, 540u64, "#8b6cff", 110.0, 110.0, 110.0, -160.0, 1340.0, 1240.0, 500.0, 70.0, 1.22, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Cyan backdrop", 0u64, dur, "v_backdrop_cyan", 1080u64, 1920u64, [
             kc(0u64, 0.0, 24.0, 1.01, -0.6, 1.0),
@@ -191,6 +232,9 @@ fn short2_a() -> Project {
         kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
         kc(4000u64, -6.0, 0.0, 1.06, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly2a_1", 260u64, 520u64, "#6ee7a8", 140.0, 140.0, 140.0, -160.0, 1600.0, 1240.0, 360.0, -80.0, 1.24, 1.4))
+    objs.push(v_fly(cam, "fly2a_2", 1420u64, 520u64, "#ffb547", 115.0, 115.0, 34.0, 1240.0, 430.0, -160.0, 1500.0, 80.0, 1.34, -1.5))
+    objs.push(v_fly(cam, "fly2a_3", 2600u64, 500u64, "#ff2e51", 100.0, 100.0, 100.0, -160.0, 1620.0, 1240.0, 320.0, 70.0, 1.20, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Favorites panel", [image_clip_sized("c_fav", "Vertical favorites panel", 0u64, dur, "v_fav", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#ffb547", "#ff2e51", 0.76)]),
@@ -221,6 +265,10 @@ fn short2_b() -> Project {
         kc(3000u64, 0.0, 0.0, 1.06, 0.0, 1.0),
         kc(4000u64, 0.0, 0.0, 1.14, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly2b_1", 220u64, 520u64, "#ffb547", 130.0, 130.0, 130.0, 1240.0, 1620.0, -160.0, 380.0, -80.0, 1.23, 1.4))
+    objs.push(v_fly(cam, "fly2b_2", 1120u64, 520u64, "#57e6ff", 115.0, 115.0, 32.0, -160.0, 440.0, 1240.0, 1520.0, 80.0, 1.32, -1.5))
+    objs.push(v_fly(cam, "fly2b_3", 2150u64, 500u64, "#f4f1ec", 95.0, 95.0, 95.0, 1240.0, 300.0, -160.0, 1540.0, 70.0, 1.22, 1.5))
+    objs.push(v_fly(cam, "fly2b_4", 3100u64, 480u64, "#ff2e51", 100.0, 100.0, 100.0, -160.0, 1500.0, 1240.0, 380.0, -60.0, 1.20, -1.4))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flashes", [
@@ -242,6 +290,9 @@ fn short2_c() -> Project {
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
 
+    objs.push(v_fly(cam, "fly2c_1", 480u64, 580u64, "#ffb547", 130.0, 130.0, 130.0, 1240.0, 520.0, -160.0, 1420.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "fly2c_2", 1260u64, 560u64, "#57e6ff", 110.0, 110.0, 32.0, -160.0, 1440.0, 1240.0, 420.0, 80.0, 1.36, -1.5))
+    objs.push(v_fly(cam, "fly2c_3", 2160u64, 540u64, "#ff2e51", 105.0, 105.0, 105.0, 1240.0, 1330.0, -160.0, 500.0, 70.0, 1.22, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Amber backdrop", 0u64, dur, "v_backdrop_amber", 1080u64, 1920u64, [
             kc(0u64, 0.0, 24.0, 1.01, 0.6, 1.0),
@@ -278,6 +329,9 @@ fn short3_a() -> Project {
         kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
         kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly3a_1", 260u64, 520u64, "#6ee7a8", 140.0, 140.0, 140.0, -160.0, 1620.0, 1240.0, 340.0, -80.0, 1.24, 1.4))
+    objs.push(v_fly(cam, "fly3a_2", 1450u64, 520u64, "#ffb547", 115.0, 115.0, 34.0, 1240.0, 1480.0, -160.0, 320.0, 90.0, 1.34, -1.5))
+    objs.push(v_fly(cam, "fly3a_3", 2620u64, 500u64, "#57e6ff", 105.0, 105.0, 105.0, -160.0, 260.0, 1240.0, 1650.0, 70.0, 1.20, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Director phone", [image_clip_sized("c_phone", "Mobile director stage", 0u64, dur, "v_phone_director", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#6ee7a8", 0.78)]),
@@ -309,6 +363,12 @@ fn short3_b() -> Project {
         kc(3000u64, 0.0, 0.0, 1.03, 0.0, 1.0),
         kc(4000u64, 0.0, 0.0, 1.09, 0.0, 1.0),
     ]
+    objs.push(v_fly(cam, "fly3b_1", 220u64, 520u64, "#ffb547", 130.0, 130.0, 130.0, -160.0, 340.0, 1240.0, 1480.0, -80.0, 1.23, 1.4))
+    objs.push(v_fly(cam, "fly3b_2", 1080u64, 520u64, "#57e6ff", 115.0, 115.0, 32.0, 1240.0, 1500.0, -160.0, 340.0, 80.0, 1.33, -1.5))
+    let clay_3b = v_clay(cam, 1900u64, 1800u64)
+    for o in move clay_3b { objs.push(o) }
+    objs.push(v_fly(cam, "fly3b_3", 3150u64, 480u64, "#8b6cff", 90.0, 90.0, 90.0, 470.0, 890.0, -160.0, 260.0, 60.0, 1.20, 1.6))
+    objs.push(v_fly(cam, "fly3b_4", 3180u64, 480u64, "#6ee7a8", 90.0, 90.0, 90.0, 610.0, 910.0, 1240.0, 1560.0, -60.0, 1.25, -1.4))
     let tracks: Vec<Track> = [
         video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
         video_track("t_flash", "Flashes", [
@@ -330,6 +390,9 @@ fn short3_c() -> Project {
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
 
+    objs.push(v_fly(cam, "fly3c_1", 480u64, 580u64, "#6ee7a8", 130.0, 130.0, 130.0, -160.0, 520.0, 1240.0, 1420.0, -80.0, 1.25, 1.4))
+    objs.push(v_fly(cam, "fly3c_2", 1260u64, 560u64, "#57e6ff", 110.0, 110.0, 32.0, 1240.0, 1480.0, -160.0, 400.0, 80.0, 1.36, -1.5))
+    objs.push(v_fly(cam, "fly3c_3", 2160u64, 540u64, "#ffb547", 105.0, 105.0, 105.0, -160.0, 1360.0, 1240.0, 480.0, 70.0, 1.22, 1.5))
     let tracks: Vec<Track> = [
         video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Cyan backdrop", 0u64, dur, "v_backdrop_cyan", 1080u64, 1920u64, [
             kc(0u64, 0.0, 24.0, 1.01, -0.6, 1.0),

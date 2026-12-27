@@ -63,7 +63,7 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 
 ### Third trailer — "CONTENT FACTORY" + 3x/day short-form drops
 
-[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v3)
+[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v4)
 
 **"CONTENT FACTORY"** is the action cut, made for creators and agencies who
 want to post 3× a day:
@@ -74,9 +74,14 @@ want to post 3× a day:
 - **Real flows** — zoom to **Apply plan** → applied by Blood; **Media
   Favorites** over the fresh starred-library screenshots (`Star It.` → `Filter
   It.`); click **Export** → zoom into the 4K60 render modal.
-- **Dynamic 3D stage** — the desktop screenshot floats as a hero screen on a
-  lit 3D stage with pillars, runway, orbiting cubes and camera tilt/punch-ins;
-  the 3D Scene preview comes alive with a spinning H mark and orbit ring.
+- **Dynamic 3D stage + flying objects** — the desktop screenshot floats as a
+  hero screen on a lit 3D stage with pillars, runway, orbiting cubes and camera
+  tilt/punch-ins; bright 3D cubes, bars and diamonds fly in and out over the
+  stage and over every zoomed UI shot.
+- **Clay 3D being molded** — lumpy terracotta clay chunks knead and squash
+  under two 3D press plates with amber lips, then spring up into a chunky clay
+  **H** mark while cubes burst out of the mold; clay also appears in two of the
+  vertical shorts.
 - **Content factory copy** — `3 POSTS A DAY`, `SHORT FORM VIDEO`,
   `ONE TIMELINE // POST EVERYWHERE`, and an end card that **shares the repo**:
   `github.com/jesseakc/hemocut`.
@@ -85,18 +90,19 @@ want to post 3× a day:
 bash factory/build.sh --promo content   # → factory/out/hemocut-content-factory.mp4
 ```
 
-**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v3/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
+**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v4/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
 
 **Short-form drops (post 3× a day):** three 12-second **vertical 1080×1920**
 videos built in Blood — Content Factory, Media Favorites, Android Edit Bay —
-each with its own poster and captions/calendar in
+now with flying 3D objects over the phones and a clay **H** molded under press
+plates in drops 1 and 3; each with its own poster and captions/calendar in
 [`factory/SHORTS.md`](factory/SHORTS.md):
 
 ```sh
 bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
 ```
 
-**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v1)** · [posting calendar + caption bank](factory/SHORTS.md).
+**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v2)** · [posting calendar + caption bank](factory/SHORTS.md).
 
 ## What it does today
 

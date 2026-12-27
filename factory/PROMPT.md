@@ -179,14 +179,19 @@ bash factory/build.sh --promo android
 >
 > **3D stage shot:** the desktop screenshot floats as a 1248×780 hero screen on
 > a stage backdrop with pillars, runway, floor grid and an orbit ring of 8
-> cubes; the whole frame tilts, pans and punches in on the beat.
+> cubes; the whole frame tilts, pans and punches in on the beat. Bright 3D
+> cubes, bars and diamonds fly in from off-screen and out again over the
+> screenshot and every zoomed UI shot. Mid-shot, a lumpy clay blob kneads and
+> squashes under two 3D press plates (amber lips) and springs up into a chunky
+> clay **H** mark — "CLAY 3D // MOLDED IN BLOOD / MOLD IT. / SQUASH. SHAPE.
+> SHIP IT."
 
 ## Shot list (40.0 s @ 30 fps = 1,200 frames)
 
 | # | Time | Title / copy | Action |
 | --- | --- | --- | --- |
 | 1 | 0–4 s | `CONTENT` → `FACTORY` → `3 POSTS A DAY` / `SHORT FORM VIDEO // EVERY DAY` | Three 3D post slabs (phone bodies + neon screens) pop one per beat on stage; orbit cubes; cyan flash; 3D wipe out |
-| 2 | 4–8 s | `SCREENSHOTS` / `ON A 3D STAGE` / `NOT A FLAT DEMO // EVERY LAYER MOVES` | Stage hero screenshot card with camera tilt/punch, pillars, orbit cubes, flashes, wipe out |
+| 2 | 4–8 s | `SCREENSHOTS` / `ON A 3D STAGE` / `NOT A FLAT DEMO` then `CLAY 3D // MOLDED IN BLOOD` / `MOLD IT.` / `SQUASH. SHAPE. SHIP IT.` | Stage hero screenshot card with camera tilt/punch, pillars, orbit cubes and flying 3D objects; mid-shot clay blob kneaded + squashed under press plates and molded into a chunky clay H while cubes burst out |
 | 3 | 8–14 s | `KEYFRAME IT.` / `INTUITIVE TIMELINE // TAP. DRAG. DONE.` then `3D SCENE // LIVE PREVIEW` / `WATCH IT MOVE.` | Zoom into timeline; 3D cursor clicks 3 spots, click sparks, 5 keyframe diamonds pop on clips; 3D bar wipe mid-shot; zoom into 3D preview with spinning H mark + orbit ring; 3D cursor clicks play |
 | 4 | 14–20 s | `AI DIRECTOR // OPENCODE GO` / `TAP APPLY.` then `APPLIED // 4 EDITS // 0 CORRUPTION` / `BLOOD DOES THE REST.` | Zoom to Apply plan, 3D cursor clicks (spark burst); mid wipe to applied screenshot and zoom out to reveal the new timeline track |
 | 5 | 20–26 s | `MEDIA FAVORITES // NEW` / `STAR IT.` then `ONE TAP // FAVORITES ONLY` / `FILTER IT.` | Zoom to real media panel; 3D cursor clicks FAVORITES chip; flash cut to filtered view; 3D sparkle diamonds pop on the 3 starred cards |

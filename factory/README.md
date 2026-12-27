@@ -18,7 +18,7 @@ day" copy) and `short1|short2|short3` (12 s vertical 1080×1920 drops):
     CONTENT FACTORY with full-bleed UI zoom plates, 3D diamond cursor +
     click sparks + keyframe diamonds, a 3D stage hero card and a 3D Scene live
     preview; `shorts.blood` for the vertical 1080×1920 drops; shared 3D/kit
-    helpers in `kit.blood`),
+    helpers in `kit.blood`, including flying-object and clay-press builders),
   - synthesizes an original **40 s, 120 BPM synthwave soundtrack** as a 48 kHz
     stereo WAV (`audio.blood`),
   - writes `build/plan.tsv`, `build/media/`, `build/shots/`, and
@@ -41,6 +41,9 @@ Output:
 Landscape masters are 1920×1080, 30 fps, 40 s, H.264 Main@4.0 / AAC-LC, ~24 MB.
 Vertical shorts are 1080×1920, 30 fps, 12 s, H.264 Main@4.2 / AAC-LC, ~9–11 MB.
 The 3x/day posting calendar and caption bank live in [`SHORTS.md`](SHORTS.md).
+The Content Factory trailer and two vertical shorts include flying 3D objects
+over the screenshots plus a clay blob molded into a chunky clay H under press
+plates (`fly` / `clay_press_objects` in `content.blood`, reused by `shorts.blood`).
 
 ## Requirements
 
