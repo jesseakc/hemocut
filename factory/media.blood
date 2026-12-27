@@ -260,3 +260,213 @@ pub fn make_favorites_panel(
     draw_star_badge(mut buf, MEDIA_W, MEDIA_H, 1345.0 + 150.0, 742.0 - 77.0, 27.0)
     write_rgba(media_dir, id, buf)?
 }
+
+// ---------------------------------------------------------------------------
+// Content-factory trailer assets: full-bleed UI screens for zoom shots,
+// screenshot cards on a 3D stage, and vertical short-form building blocks
+// ---------------------------------------------------------------------------
+
+/// Full-bleed desktop UI screen: screenshot keeps its 16:10 ratio at 1728x1080
+/// centred in a 1920x1080 branded frame (96 px side gutters + soft cyan glow).
+/// Original screenshot coords (1440x900) map to asset coords as:
+///   x = 96 + 1.2 * ox, y = 1.2 * oy
+pub fn make_ui_full(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, 1728u32, 1080u32)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, 1u64)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, img, 960.0, 540.0,
+        14.0, 0.0, rgb(16u8, 14u8, 26u8), col("#57e6ff"), 0.0, 0.24,
+    )
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Screenshot as a floating hero screen on a 3D stage backdrop, with room
+/// above the 3D floor plane for engine-rendered pillars, orbit rings and cubes.
+pub fn make_stage_card(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+    variant: u64,
+    accent_hex: str,
+    card_w: u32,
+    card_h: u32,
+    cy: f64,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, card_w, card_h)?
+    let buf = Vec.filled<u8>(MEDIA_W * MEDIA_H * 4u64, 0u8)
+    fill_backdrop(mut buf, MEDIA_W, MEDIA_H, variant)
+    paint_card(
+        mut buf, MEDIA_W, MEDIA_H, img, 960.0, cy,
+        24.0, 4.0, rgb(28u8, 26u8, 44u8), col(accent_hex), 0.62, 0.46,
+    )
+    write_rgba(media_dir, id, buf)?
+}
+
+priv fn vbyte(v: f64) -> u8 {
+    if v <= 0.0 { 0u8 } else if v >= 255.0 { 255u8 } else { (v + 0.5).floor().to_u8() }
+}
+
+priv fn fill_vivid_backdrop(mut buf: Vec<u8>, w: u64, h: u64, variant: u64) {
+    let top = if variant == 2u64 { rgb(86u8, 20u8, 48u8) } else if variant == 0u64 { rgb(62u8, 16u8, 40u8) } else { rgb(40u8, 20u8, 92u8) }
+    let bottom = if variant == 2u64 { rgb(48u8, 26u8, 10u8) } else if variant == 0u64 { rgb(16u8, 36u8, 58u8) } else { rgb(10u8, 42u8, 80u8) }
+    let c1 = if variant == 2u64 { rgb(255u8, 181u8, 71u8) } else { rgb(87u8, 230u8, 255u8) }
+    let c2 = if variant == 2u64 { rgb(255u8, 46u8, 81u8) } else { rgb(139u8, 108u8, 255u8) }
+    let grid = rgb(244u8, 241u8, 236u8)
+    let wf = w.to_f64()
+    let hf = h.to_f64()
+    for y in 0..h {
+        let yf = y.to_f64()
+        let fy = yf / (hf - 1.0)
+        let base0 = mix(top, bottom, fy)
+        for x in 0..w {
+            let xf = x.to_f64()
+            let nx = (xf / wf - 0.5) * 2.0
+            let ny = (yf / hf - 0.5) * 2.0
+            // Two big corner washes and a top spotlight.
+            let d1 = ((xf / wf - 0.16) * (xf / wf - 0.16) + (yf / hf - 0.18) * (yf / hf - 0.18)).sqrt()
+            let g1 = if d1 < 0.62 { (1.0 - d1 / 0.62) * (1.0 - d1 / 0.62) * 0.42 } else { 0.0 }
+            let d2 = ((xf / wf - 0.86) * (xf / wf - 0.86) + (yf / hf - 0.80) * (yf / hf - 0.80)).sqrt()
+            let g2 = if d2 < 0.58 { (1.0 - d2 / 0.58) * (1.0 - d2 / 0.58) * 0.36 } else { 0.0 }
+            let d3 = ((xf / wf - 0.5) * (xf / wf - 0.5) + (yf / hf - 0.46) * (yf / hf - 0.46)).sqrt()
+            let g3 = if d3 < 0.75 { (1.0 - d3 / 0.75) * 0.16 } else { 0.0 }
+            let base1 = if g1 > 0.001 { mix(base0, c1, g1) } else { base0 }
+            let base2 = if g2 > 0.001 { mix(base1, c2, g2) } else { base1 }
+            let base = if g3 > 0.001 { mix(base2, rgb(255u8, 220u8, 200u8), g3) } else { base2 }
+            let vig = 1.0 - 0.28 * clamp01((nx * nx + ny * ny) * 0.55)
+            let mut_r = base.r.to_f64() * vig
+            let mut_g = base.g.to_f64() * vig
+            let mut_b = base.b.to_f64() * vig
+            if (x % 72u64) == 0u64 || (y % 72u64) == 0u64 {
+                mut_r = mut_r + (grid.r.to_f64() - mut_r) * 0.085
+                mut_g = mut_g + (grid.g.to_f64() - mut_g) * 0.085
+                mut_b = mut_b + (grid.b.to_f64() - mut_b) * 0.085
+            }
+            let hash = (x * 374761393u64 + y * 668265263u64) ^ (x * y + 0x9e3779b9u64)
+            let grain = ((hash % 19u64).to_f64() - 9.0) * 0.30
+            let i = (y * w + x) * 4u64
+            buf[i] = vbyte(mut_r + grain)
+            buf[i + 1u64] = vbyte(mut_g + grain)
+            buf[i + 2u64] = vbyte(mut_b + grain)
+            buf[i + 3u64] = 255u8
+        }
+    }
+}
+
+pub const VW: u64 = 1080;
+pub const VH: u64 = 1920;
+
+/// Vertical (1080x1920) backdrop with a floating desktop screenshot card and
+/// generous title space above and below — used by the short-form drops.
+pub fn make_vert_stage(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+    variant: u64,
+    accent_hex: str,
+    card_w: u32,
+    card_h: u32,
+    cy: f64,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, card_w, card_h)?
+    let buf = Vec.filled<u8>(VW * VH * 4u64, 0u8)
+    fill_vivid_backdrop(mut buf, VW, VH, variant)
+    paint_card(
+        mut buf, VW, VH, img, 540.0, cy,
+        28.0, 5.0, rgb(28u8, 26u8, 44u8), col(accent_hex), 0.64, 0.50,
+    )
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Vertical (1080x1920) phone mockup stage: real mobile screenshot as a big
+/// portrait phone card on a branded backdrop.
+pub fn make_vert_phone(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    name: str,
+    variant: u64,
+    accent_hex: str,
+    pw: u32,
+    ph: u32,
+    cx: f64,
+    cy: f64,
+) needs { std.sys.Fs } fails { Error } {
+    let img = load_resized(assets_dir, footage_dir, name, pw, ph)?
+    let buf = Vec.filled<u8>(VW * VH * 4u64, 0u8)
+    fill_vivid_backdrop(mut buf, VW, VH, variant)
+    paint_phone(mut buf, VW, VH, img, cx, cy, col(accent_hex), 0.66, 0.50)
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Vertical (1080x1920) Media Favorites showcase: four real screenshot tiles in
+/// a glass library panel with glowing amber star badges and a 3D sparkle star
+/// left to the engine.
+pub fn make_vert_favorites(
+    assets_dir: str,
+    footage_dir: str,
+    media_dir: str,
+    id: str,
+    variant: u64,
+) needs { std.sys.Fs } fails { Error } {
+    let buf = Vec.filled<u8>(VW * VH * 4u64, 0u8)
+    fill_vivid_backdrop(mut buf, VW, VH, variant)
+    let amber = col("#ffb547")
+    let ink = rgb(18u8, 15u8, 28u8)
+    // Strong amber halo, thick border, glass panel.
+    fill_round_rect(mut buf, VW, VH, 540.0, 1010.0, 506.0, 628.0, 54.0, amber, 0.10)
+    fill_round_rect(mut buf, VW, VH, 540.0, 1010.0, 492.0, 614.0, 48.0, amber, 0.16)
+    fill_round_rect(mut buf, VW, VH, 540.0, 1010.0, 478.0, 600.0, 40.0, amber, 0.95)
+    fill_round_rect(mut buf, VW, VH, 540.0, 1010.0, 468.0, 590.0, 32.0, ink, 1.0)
+
+    let tiles: Vec<str> = []
+    tiles.push("desktop-stage.webp")
+    tiles.push("desktop-scene.webp")
+    tiles.push("desktop-media-favorites.webp")
+    tiles.push("desktop-export-4k.webp")
+    tiles.push("desktop-chat-applied.webp")
+    tiles.push("desktop-projects-4k.webp")
+    let accents: Vec<str> = []
+    accents.push("#ff2e51")
+    accents.push("#57e6ff")
+    accents.push("#ffb547")
+    accents.push("#ffb547")
+    accents.push("#8b6cff")
+    accents.push("#6ee7a8")
+    let xs: [f64; 2] = [315.0, 765.0]
+    let ys: [f64; 3] = [675.0, 1010.0, 1345.0]
+    for i in 0..6u64 {
+        let col_i = i % 2u64
+        let row_i = i / 2u64
+        let cx = xs[col_i]
+        let cy = ys[row_i]
+        let name = tiles[i]
+        let img = load_resized(assets_dir, footage_dir, name, 420u32, 262u32)?
+        paint_card(mut buf, VW, VH, img, cx, cy, 18.0, 3.0, rgb(42u8, 36u8, 60u8), col(accents[i]), 0.50, 0.30)
+    }
+    // Amber star badge on every tile.
+    for i in 0..6u64 {
+        let col_i = i % 2u64
+        let row_i = i / 2u64
+        draw_star_badge(mut buf, VW, VH, xs[col_i] + 178.0, ys[row_i] - 104.0, 29.0)
+    }
+    write_rgba(media_dir, id, buf)?
+}
+
+/// Pure vertical (1080x1920) branded backdrop for the short-form drops.
+pub fn make_vert_backdrop(media_dir: str, id: str, variant: u64) needs { std.sys.Fs } fails { Error } {
+    let buf = Vec.filled<u8>(VW * VH * 4u64, 0u8)
+    fill_vivid_backdrop(mut buf, VW, VH, variant)
+    write_rgba(media_dir, id, buf)?
+}

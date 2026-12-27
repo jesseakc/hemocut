@@ -1,0 +1,387 @@
+/// Short-form vertical drops (1080x1920, 12 s, 120 BPM) — "post 3x a day"
+/// starter pack. Three variants share the Blood factory pipeline and the
+/// Blood-synthesized 12 s soundtrack: every frame is rendered by the Hemocut
+/// engine. Variant 1: Content Factory. Variant 2: Media Favorites.
+/// Variant 3: Android Edit Bay.
+namespace hemocut_factory;
+
+const SHORT_W: u64 = 1080;
+const SHORT_H: u64 = 1920;
+const SHORT_FPS: u64 = 30;
+const SHOT_MS: u64 = 4000;
+
+fn v_cam() -> Camera {
+    Camera { x: 0.0, y: 0.0, z: 6.4, rx: 0.0, ry: 0.0, fov: 50.0 }
+}
+
+fn v_colors() -> Vec<str> {
+    let c: Vec<str> = []
+    c.push("#ff2e51")
+    c.push("#57e6ff")
+    c.push("#ffb547")
+    c.push("#8b6cff")
+    c.push("#6ee7a8")
+    c.push("#f4f1ec")
+    c
+}
+
+fn v_names() -> Vec<str> {
+    let n: Vec<str> = []
+    n.push("Cube crimson")
+    n.push("Cube cyan")
+    n.push("Cube amber")
+    n.push("Cube violet")
+    n.push("Cube green")
+    n.push("Cube paper")
+    n
+}
+
+fn v_corner_cubes(dur_ms: u64, color_a: str, color_b: str, size: f64) -> Vec<SceneObject> {
+    let objs: Vec<SceneObject> = []
+    let k1 = orbit_keys(dur_ms, 16u64, -1.24, 2.02, 0.05, 0.22, 0.3, 0.08, 1.0, 24.0, 8.0, size, size, size)
+    let k2 = orbit_keys(dur_ms, 16u64, 1.25, 2.10, -0.08, 0.24, 1.2, 0.08, -0.9, 28.0, 14.0, size * 1.1, size * 1.1, size * 1.1)
+    let k3 = orbit_keys(dur_ms, 16u64, -1.22, -2.10, 0.04, 0.22, 2.0, 0.07, 0.8, 18.0, 20.0, size * 0.78, size * 0.78, size * 0.78)
+    let k4 = orbit_keys(dur_ms, 16u64, 1.22, -2.02, 0.0, 0.22, 3.0, 0.07, -0.8, 20.0, 6.0, size * 0.86, size * 0.86, size * 0.86)
+    objs.push(box("vc_a", "Corner cube A", color_a, 1.0, -1.24, 2.02, 0.05, 0.0, 0.0, 0.0, size, size, size, dur_ms, k1))
+    objs.push(box("vc_b", "Corner cube B", color_b, 1.0, 1.25, 2.10, -0.08, 0.0, 0.0, 0.0, size * 1.1, size * 1.1, size * 1.1, dur_ms, k2))
+    objs.push(box("vc_c", "Corner cube C", color_b, 1.0, -1.22, -2.10, 0.04, 0.0, 0.0, 0.0, size * 0.78, size * 0.78, size * 0.78, dur_ms, k3))
+    objs.push(box("vc_d", "Corner cube D", color_a, 1.0, 1.22, -2.02, 0.0, 0.0, 0.0, 0.0, size * 0.86, size * 0.86, size * 0.86, dur_ms, k4))
+    objs
+}
+
+fn v_sparkle(mut objs: Vec<SceneObject>, dur_ms: u64, cx: f64, cy: f64, cz: f64, k: f64) {
+    objs.push(sparkle_bar("vspark_v", "Spark vertical", "#ffb547", cx, cy, cz, 0.0, 0.11 * k, 0.62 * k, 0.11 * k, dur_ms))
+    objs.push(sparkle_bar("vspark_h", "Spark horizontal", "#ffb547", cx, cy, cz, 90.0, 0.11 * k, 0.62 * k, 0.11 * k, dur_ms))
+    objs.push(sparkle_bar("vspark_d1", "Spark diagonal rose", "#ff5c76", cx, cy, cz, 45.0, 0.08 * k, 0.42 * k, 0.08 * k, dur_ms))
+    objs.push(sparkle_bar("vspark_d2", "Spark diagonal cyan", "#57e6ff", cx, cy, cz, -45.0, 0.08 * k, 0.42 * k, 0.08 * k, dur_ms))
+    objs.push(sparkle_bar("vspark_core", "Spark core", "#f4f1ec", cx, cy, cz + 0.06, 0.0, 0.22 * k, 0.22 * k, 0.22 * k, dur_ms))
+}
+
+fn v_orbit(mut objs: Vec<SceneObject>, dur_ms: u64, phase: f64, color_shift: u64) {
+    let colors = v_colors()
+    let names = v_names()
+    add_orbit_ring(mut objs, "vorbit", colors, names, 8u64, dur_ms, 22u64, 0.0, 0.10, -0.2, 1.62, phase, 0.22, 0.24, 1.1, 1.0)
+    let _ = color_shift
+}
+
+fn v_end_objects(dur_ms: u64, phase: f64) -> Vec<SceneObject> {
+    let objs: Vec<SceneObject> = []
+    let h_objs = h_mark_objects(dur_ms, 34u64, 12.0 + phase * 20.0, -24.0, 8.0, 0.10, 0.95, 0.9)
+    for o in move h_objs { objs.push(o) }
+    let colors = v_colors()
+    let names = v_names()
+    add_orbit_ring(mut objs, "vring_in", colors, names, 6u64, dur_ms, 28u64, 0.0, 0.12, -0.2, 1.75, 0.2, 0.24, 0.26, 1.0, 1.0)
+    add_orbit_ring(mut objs, "vring_out", colors, names, 6u64, dur_ms, 28u64, 0.0, 0.24, -0.1, 2.35, 1.0, 0.22, 0.22, -0.8, 1.0)
+    objs
+}
+
+fn v_vert_project(name: str, dur: u64, background: str, background2: str, move objs: Vec<SceneObject>, move tracks: Vec<Track>) -> Project {
+    Project {
+        name: name.clone(), fps: SHORT_FPS, width: SHORT_W, height: SHORT_H, duration_ms: dur,
+        background: background.clone(), background2: background2.clone(), tracks,
+        scene: Scene { camera: v_cam(), objects: objs },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Short 1 — Content Factory (3 posts a day)
+// ---------------------------------------------------------------------------
+
+fn short1_a() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#57e6ff", "#ffb547", 0.34)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 0.3, 0u64)
+    let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 28.0, 16.0, 1.12, 1.8, 1.0),
+        kc(900u64, 0.0, 0.0, 1.03, -1.0, 1.0),
+        kc(1900u64, -14.0, -8.0, 1.08, 0.9, 1.0),
+        kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Timeline phone", [image_clip_sized("c_phone", "Mobile timeline stage", 0u64, dur, "v_phone_timeline", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#57e6ff", 0.80)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Short form", 100u64, 3600u64, "HEMOCUT // SHORT FORM", "#57e6ff", 0.0, -740.0, 1.0, fade_keys(3600u64, 3600u64, 0.0, -740.0, 1.0, 180u64, 180u64, 0.9))]),
+        overlay_track("t_w1", "CONTENT", [text_clip("c_w1", "CONTENT", 0u64, 1150u64, "CONTENT", "#f4f1ec", 0.0, -560.0, 2.5, slam_keys(1150u64, 0.0, -560.0, 2.5, 3.6))]),
+        overlay_track("t_w2", "FACTORY", [text_clip("c_w2", "FACTORY", 1050u64, 1250u64, "FACTORY", "#57e6ff", 0.0, -420.0, 2.5, slam_keys(1250u64, 0.0, -420.0, 2.5, 3.6))]),
+        overlay_track("t_w3", "3 posts a day", [text_clip("c_w3", "3 POSTS A DAY", 2200u64, 1700u64, "3 POSTS A DAY", "#ffb547", 0.0, 610.0, 1.6, slam_keys(1700u64, 0.0, 610.0, 1.6, 2.2))]),
+        overlay_track("t_sub", "Short form video", [text_clip("c_sub", "Short form video", 2450u64, 1450u64, "SHORT FORM VIDEO", "#6ee7a8", 0.0, 705.0, 1.05, fade_keys(1450u64, 1450u64, 0.0, 705.0, 1.05, 160u64, 160u64, 0.9))]),
+    ]
+    v_vert_project("Short 1A - Content Factory Hook", dur, "#04070e", "#120c22", move objs, move tracks)
+}
+
+fn short1_b() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ff2e51", "#57e6ff", 0.32)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 1.1, 1u64)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 30.0, 20.0, 1.14, 2.0, 1.0),
+        kc(900u64, 6.0, 4.0, 1.04, -1.0, 1.0),
+        kc(2000u64, -16.0, -10.0, 1.10, 1.0, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 140u64, 260u64, "#ffb547", "#ff2e51", 0.54),
+            flash_clip("flash_b", 2040u64, 220u64, "#f4f1ec", "#6ee7a8", 0.46),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "One timeline", 100u64, 3600u64, "ONE TIMELINE // SHORT FORM", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_big", "Zoom keyframe cut", [text_clip("c_big", "Zoom keyframe cut", 250u64, 1750u64, "ZOOM.\nKEYFRAME.\nCUT.", "#f4f1ec", 0.0, -500.0, 1.55, slam_keys(1750u64, 0.0, -500.0, 1.55, 2.2))]),
+        overlay_track("t_w", "Post everywhere", [text_clip("c_w", "Post everywhere", 2050u64, 1650u64, "POST EVERYWHERE", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2300u64, 1400u64, "3 POSTS A DAY // EVERY DAY", "#ffb547", 0.0, 680.0, 0.8, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.8, 160u64, 160u64, 0.72))]),
+    ]
+    v_vert_project("Short 1B - Zoom Keyframe Cut", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+fn short1_c() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs = v_end_objects(dur, 0.0)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+
+    let tracks: Vec<Track> = [
+        video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Cyan backdrop", 0u64, dur, "v_backdrop_cyan", 1080u64, 1920u64, [
+            kc(0u64, 0.0, 24.0, 1.01, -0.6, 1.0),
+            kc(4000u64, 0.0, -24.0, 1.01, 0.6, 1.0),
+        ])]),
+        video_track("t_flash", "Flash", [flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#57e6ff", 0.68)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Content factory", 350u64, 3500u64, "HEMOCUT // CONTENT FACTORY", "#57e6ff", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
+        overlay_track("t_title", "HEMOCUT", [text_clip("c_brand", "HEMOCUT", 180u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -560.0, 2.6, slam_keys(3700u64, 0.0, -560.0, 2.6, 3.8))]),
+        overlay_track("t_tag", "Content factory", [text_clip("c_tag", "Content factory", 600u64, 3200u64, "CONTENT FACTORY", "#ffb547", 0.0, 520.0, 1.5, kinetic_keys(3200u64, 0.0, 520.0, 1.5, 0.0, 600.0, 1.2))]),
+        overlay_track("t_share", "Share the repo", [text_clip("c_share", "Share the repo", 1300u64, 2500u64, "SHARE THE REPO", "#6ee7a8", 0.0, 620.0, 1.25, fade_keys(2500u64, 2500u64, 0.0, 620.0, 1.25, 180u64, 180u64, 1.05))]),
+        overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 1800u64, 2000u64, "github.com/\njesseakc/hemocut", "#f4f1ec", 0.0, 720.0, 1.05, kinetic_keys(2000u64, 0.0, 720.0, 1.05, 0.0, 790.0, 0.9))]),
+    ]
+    v_vert_project("Short 1C - End Card", dur, "#050710", "#0f182a", move objs, move tracks)
+}
+
+// ---------------------------------------------------------------------------
+// Short 2 — Media Favorites
+// ---------------------------------------------------------------------------
+
+fn short2_a() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ffb547", "#ff2e51", 0.32)
+    for o in move cc { objs.push(o) }
+    let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 20.0, 12.0, 1.10, 1.6, 1.0),
+        kc(900u64, -6.0, 0.0, 1.03, -1.0, 1.0),
+        kc(1900u64, 14.0, -6.0, 1.09, 0.9, 1.0),
+        kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(4000u64, -6.0, 0.0, 1.06, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Favorites panel", [image_clip_sized("c_fav", "Vertical favorites panel", 0u64, dur, "v_fav", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#ffb547", "#ff2e51", 0.76)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "New media library", 100u64, 3600u64, "NEW // MEDIA LIBRARY", "#6ee7a8", 0.0, -760.0, 1.0, fade_keys(3600u64, 3600u64, 0.0, -760.0, 1.0, 180u64, 180u64, 0.9))]),
+        overlay_track("t_title", "Media favorites", [text_clip("c_title", "Media favorites", 160u64, 1850u64, "MEDIA\nFAVORITES", "#f4f1ec", 0.0, -590.0, 1.85, slam_keys(1850u64, 0.0, -590.0, 1.85, 2.8))]),
+        overlay_track("t_star", "Star it", [text_clip("c_star", "Star it", 2150u64, 1650u64, "STAR IT.", "#ffb547", 0.0, 720.0, 2.2, slam_keys(1650u64, 0.0, 720.0, 2.2, 3.0))]),
+        overlay_track("t_sub", "Star your best clips", [text_clip("c_sub", "Star your best clips", 2400u64, 1400u64, "STAR YOUR BEST CLIPS", "#57e6ff", 0.0, 810.0, 0.95, fade_keys(1400u64, 1400u64, 0.0, 810.0, 0.95, 160u64, 160u64, 0.85))]),
+    ]
+    v_vert_project("Short 2A - Media Favorites Star It", dur, "#09060a", "#1c1208", move objs, move tracks)
+}
+
+fn short2_b() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#f4f1ec", "#ffb547", 0.30)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 0.8, 2u64)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 24.0, 18.0, 1.18, 2.0, 1.0),
+        kc(900u64, 4.0, 4.0, 1.08, -1.0, 1.0),
+        kc(2000u64, -12.0, -8.0, 1.14, 1.0, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.06, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.14, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 140u64, 260u64, "#f4f1ec", "#ffb547", 0.56),
+            flash_clip("flash_b", 1980u64, 220u64, "#ffb547", "#ff2e51", 0.46),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Favorites only", 100u64, 3600u64, "ONE TAP // FAVORITES ONLY", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_big", "Filter it", [text_clip("c_big", "Filter it", 200u64, 1750u64, "FILTER\nIT.", "#ffb547", 0.0, -560.0, 2.3, slam_keys(1750u64, 0.0, -560.0, 2.3, 3.3))]),
+        overlay_track("t_w", "Keep the best", [text_clip("c_w", "Keep the best", 2050u64, 1600u64, "KEEP THE BEST.", "#f4f1ec", 0.0, 590.0, 1.6, kinetic_keys(1600u64, 0.0, 590.0, 1.6, 0.0, 670.0, 1.2))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2300u64, 1400u64, "3 POSTS A DAY // SHORT FORM", "#6ee7a8", 0.0, 690.0, 0.8, fade_keys(1400u64, 1400u64, 0.0, 690.0, 0.8, 160u64, 160u64, 0.72))]),
+    ]
+    v_vert_project("Short 2B - Filter It", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+fn short2_c() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs = v_end_objects(dur, 0.5)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+
+    let tracks: Vec<Track> = [
+        video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Amber backdrop", 0u64, dur, "v_backdrop_amber", 1080u64, 1920u64, [
+            kc(0u64, 0.0, 24.0, 1.01, 0.6, 1.0),
+            kc(4000u64, 0.0, -24.0, 1.01, -0.6, 1.0),
+        ])]),
+        video_track("t_flash", "Flash", [flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#ffb547", 0.68)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "New media favorites", 350u64, 3500u64, "NEW // MEDIA FAVORITES", "#6ee7a8", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
+        overlay_track("t_title", "HEMOCUT", [text_clip("c_brand", "HEMOCUT", 180u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -560.0, 2.6, slam_keys(3700u64, 0.0, -560.0, 2.6, 3.8))]),
+        overlay_track("t_tag", "Star it keep it", [text_clip("c_tag", "Star it keep it", 600u64, 3200u64, "STAR IT.\nKEEP IT.", "#ffb547", 0.0, 520.0, 1.5, kinetic_keys(3200u64, 0.0, 520.0, 1.5, 0.0, 600.0, 1.2))]),
+        overlay_track("t_share", "Share the repo", [text_clip("c_share", "Share the repo", 1300u64, 2500u64, "SHARE THE REPO", "#6ee7a8", 0.0, 640.0, 1.2, fade_keys(2500u64, 2500u64, 0.0, 640.0, 1.2, 180u64, 180u64, 1.0))]),
+        overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 1800u64, 2000u64, "github.com/\njesseakc/hemocut", "#f4f1ec", 0.0, 730.0, 1.05, kinetic_keys(2000u64, 0.0, 730.0, 1.05, 0.0, 800.0, 0.9))]),
+    ]
+    v_vert_project("Short 2C - End Card", dur, "#09060a", "#1c1208", move objs, move tracks)
+}
+
+// ---------------------------------------------------------------------------
+// Short 3 — Android Edit Bay (Blood + OpenCode)
+// ---------------------------------------------------------------------------
+
+fn short3_a() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#6ee7a8", "#57e6ff", 0.32)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 0.6, 3u64)
+    let w = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 26.0, 14.0, 1.12, -1.8, 1.0),
+        kc(900u64, 0.0, 0.0, 1.03, 1.0, 1.0),
+        kc(1900u64, -14.0, -8.0, 1.08, -0.9, 1.0),
+        kc(2950u64, 0.0, 0.0, 1.02, 0.0, 1.0),
+        kc(4000u64, 8.0, 0.0, 1.06, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Director phone", [image_clip_sized("c_phone", "Mobile director stage", 0u64, dur, "v_phone_director", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flash", [flash_clip("flash0", 0u64, 260u64, "#f4f1ec", "#6ee7a8", 0.78)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Blood plus OpenCode", 100u64, 3600u64, "BUILT ON BLOOD + OPENCODE", "#57e6ff", 0.0, -740.0, 0.8, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.8, 180u64, 180u64, 0.72))]),
+        overlay_track("t_w1", "ANDROID", [text_clip("c_w1", "ANDROID", 0u64, 1250u64, "ANDROID", "#6ee7a8", 0.0, -560.0, 2.5, slam_keys(1250u64, 0.0, -560.0, 2.5, 3.6))]),
+        overlay_track("t_w2", "EDIT BAY", [text_clip("c_w2", "EDIT BAY", 1100u64, 1350u64, "EDIT BAY", "#f4f1ec", 0.0, -420.0, 2.2, slam_keys(1350u64, 0.0, -420.0, 2.2, 3.3))]),
+        overlay_track("t_w3", "Blood plus OpenCode", [text_clip("c_w3", "Blood plus OpenCode", 2200u64, 1700u64, "BLOOD + OPENCODE", "#ffb547", 0.0, 610.0, 1.5, kinetic_keys(1700u64, 0.0, 610.0, 1.5, 0.0, 690.0, 1.2))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2450u64, 1450u64, "3 POSTS A DAY", "#6ee7a8", 0.0, 705.0, 1.05, fade_keys(1450u64, 1450u64, 0.0, 705.0, 1.05, 160u64, 160u64, 0.9))]),
+    ]
+    v_vert_project("Short 3A - Android Edit Bay Hook", dur, "#040910", "#0c1a2b", move objs, move tracks)
+}
+
+fn short3_b() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs: Vec<SceneObject> = []
+    let cc = v_corner_cubes(dur, "#ffb547", "#8b6cff", 0.32)
+    for o in move cc { objs.push(o) }
+    v_orbit(mut objs, dur, 1.4, 4u64)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+    let w1 = wipe_objects(cam, 3700u64, 300u64, "wipe_out", 0u64)
+    for o in move w1 { objs.push(o) }
+
+    let img_keys: Vec<ClipKey> = [
+        kc(0u64, 30.0, 20.0, 1.15, -2.0, 1.0),
+        kc(900u64, 6.0, 4.0, 1.05, 1.0, 1.0),
+        kc(2000u64, -16.0, -10.0, 1.11, -1.0, 1.0),
+        kc(3000u64, 0.0, 0.0, 1.03, 0.0, 1.0),
+        kc(4000u64, 0.0, 0.0, 1.09, 0.0, 1.0),
+    ]
+    let tracks: Vec<Track> = [
+        video_track("t_footage", "Stage UI", [image_clip_sized("c_ui", "Desktop stage card", 0u64, dur, "v_ui_stage", 1080u64, 1920u64, img_keys)]),
+        video_track("t_flash", "Flashes", [
+            flash_clip("flash_a", 140u64, 260u64, "#f4f1ec", "#ffb547", 0.56),
+            flash_clip("flash_b", 1980u64, 220u64, "#f4f1ec", "#8b6cff", 0.46),
+        ]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "3D stage", 100u64, 3600u64, "3D STAGE // SHORT FORM", "#ffb547", 0.0, -740.0, 0.85, fade_keys(3600u64, 3600u64, 0.0, -740.0, 0.85, 180u64, 180u64, 0.76))]),
+        overlay_track("t_big", "Make it move", [text_clip("c_big", "Make it move", 200u64, 1800u64, "MAKE IT\nMOVE.", "#f4f1ec", 0.0, -540.0, 2.3, slam_keys(1800u64, 0.0, -540.0, 2.3, 3.3))]),
+        overlay_track("t_w", "Content factory", [text_clip("c_w", "Content factory", 2050u64, 1650u64, "CONTENT FACTORY", "#57e6ff", 0.0, 590.0, 1.3, kinetic_keys(1650u64, 0.0, 590.0, 1.3, 0.0, 670.0, 1.1))]),
+        overlay_track("t_sub", "3 posts a day", [text_clip("c_sub", "3 posts a day", 2300u64, 1400u64, "3 POSTS A DAY // EVERY DAY", "#6ee7a8", 0.0, 680.0, 0.8, fade_keys(1400u64, 1400u64, 0.0, 680.0, 0.8, 160u64, 160u64, 0.72))]),
+    ]
+    v_vert_project("Short 3B - Make It Move", dur, "#050912", "#131028", move objs, move tracks)
+}
+
+fn short3_c() -> Project {
+    let dur = SHOT_MS
+    let cam = v_cam()
+    let objs = v_end_objects(dur, 1.0)
+    let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
+    for o in move w0 { objs.push(o) }
+
+    let tracks: Vec<Track> = [
+        video_track("t_bg", "Backdrop", [image_clip_sized("c_bg", "Cyan backdrop", 0u64, dur, "v_backdrop_cyan", 1080u64, 1920u64, [
+            kc(0u64, 0.0, 24.0, 1.01, -0.6, 1.0),
+            kc(4000u64, 0.0, -24.0, 1.01, 0.6, 1.0),
+        ])]),
+        video_track("t_flash", "Flash", [flash_clip("flash_a", 140u64, 280u64, "#f4f1ec", "#6ee7a8", 0.68)]),
+        overlay_track("t_top", "Top tag", [text_clip("c_top", "Open source MIT", 350u64, 3500u64, "OPEN SOURCE // MIT // v0.1", "#6ee7a8", 0.0, -760.0, 0.8, fade_keys(3500u64, 3500u64, 0.0, -760.0, 0.8, 200u64, 200u64, 0.72))]),
+        overlay_track("t_title", "HEMOCUT", [text_clip("c_brand", "HEMOCUT", 180u64, 3700u64, "HEMOCUT", "#f4f1ec", 0.0, -560.0, 2.6, slam_keys(3700u64, 0.0, -560.0, 2.6, 3.8))]),
+        overlay_track("t_tag", "Android video editor", [text_clip("c_tag", "Android video editor", 600u64, 3200u64, "ANDROID VIDEO\nEDITOR", "#57e6ff", 0.0, 500.0, 1.5, kinetic_keys(3200u64, 0.0, 500.0, 1.5, 0.0, 580.0, 1.2))]),
+        overlay_track("t_share", "Share the repo", [text_clip("c_share", "Share the repo", 1300u64, 2500u64, "SHARE THE REPO", "#ffb547", 0.0, 640.0, 1.2, fade_keys(2500u64, 2500u64, 0.0, 640.0, 1.2, 180u64, 180u64, 1.0))]),
+        overlay_track("t_url", "Repo URL", [text_clip("c_url", "GitHub repo", 1800u64, 2000u64, "github.com/\njesseakc/hemocut", "#f4f1ec", 0.0, 730.0, 1.05, kinetic_keys(2000u64, 0.0, 730.0, 1.05, 0.0, 800.0, 0.9))]),
+    ]
+    v_vert_project("Short 3C - End Card", dur, "#050710", "#0f182a", move objs, move tracks)
+}
+
+fn write_short_plan(out_dir: str, v1: Project, v2: Project, v3: Project, name1: str, name2: str, name3: str) needs { std.sys.Fs } fails { Error } {
+    let shots_dir = "$out_dir/shots"
+    mkdirs(shots_dir)?
+    write_shot(shots_dir, "01_a", 4000u64, v1)?
+    write_shot(shots_dir, "02_b", 4000u64, v2)?
+    write_shot(shots_dir, "03_c", 4000u64, v3)?
+    let plan = "id\tdur_ms\tfps\twidth\theight\tproject\tvideo\n"
+    plan.push("01_a\t4000\t30\t1080\t1920\tshots/01_a.json\tshots/01_a.mp4\n")
+    plan.push("02_b\t4000\t30\t1080\t1920\tshots/02_b.json\tshots/02_b.mp4\n")
+    plan.push("03_c\t4000\t30\t1080\t1920\tshots/03_c.json\tshots/03_c.mp4\n")
+    write_bytes("$out_dir/plan.tsv", std.bytes.of_str(plan))?
+    let brief = "# Hemocut short-form drop\n\nName: $name1 / $name2 / $name3\nFormat: 1080x1920, 30 fps, 12 s, 120 BPM, 3 shots, H.264 + AAC\nEngine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\n"
+    write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(brief))?
+}
+
+pub fn build_short(out_dir: str, assets_dir: str, footage_dir: str, variant: u64) needs { std.sys.Fs, std.sys.Stdio } fails { Error } {
+    let media_dir = "$out_dir/media"
+    let shots_dir = "$out_dir/shots"
+    mkdirs(media_dir)?
+    mkdirs(shots_dir)?
+
+    std.sys.Stdio.eprintln("factory: compositing vertical assets for short $variant...")
+    make_vert_backdrop(media_dir, "v_backdrop_cyan", 1u64)?
+    make_vert_backdrop(media_dir, "v_backdrop_amber", 2u64)?
+    make_vert_favorites(assets_dir, footage_dir, media_dir, "v_fav", 2u64)?
+    make_vert_phone(assets_dir, footage_dir, media_dir, "v_ui_stage", "mobile-timeline.webp", 1u64, "#57e6ff", 860u32, 1861u32, 540.0, 960.0)?
+    make_vert_phone(assets_dir, footage_dir, media_dir, "v_phone_timeline", "mobile-stage.webp", 1u64, "#57e6ff", 860u32, 1861u32, 540.0, 960.0)?
+    make_vert_phone(assets_dir, footage_dir, media_dir, "v_phone_director", "mobile-chat-plan.webp", 1u64, "#6ee7a8", 860u32, 1861u32, 540.0, 960.0)?
+
+    if variant == 1u64 {
+        write_short_plan(out_dir, short1_a(), short1_b(), short1_c(), "Content Factory Hook", "Zoom Keyframe Cut", "End Card")?
+    } else if variant == 2u64 {
+        write_short_plan(out_dir, short2_a(), short2_b(), short2_c(), "Media Favorites Star It", "Filter It", "End Card")?
+    } else {
+        write_short_plan(out_dir, short3_a(), short3_b(), short3_c(), "Android Edit Bay Hook", "Make It Move", "End Card")?
+    }
+    std.sys.Stdio.eprintln("factory: synthesizing 12 s soundtrack in Blood...")
+    write_soundtrack("$out_dir/soundtrack.wav", 12_000u64)?
+    std.sys.Stdio.eprintln("factory: 6 media frames, 3 shots, 12 s soundtrack, 360 frames @ 30 fps ready in $out_dir")
+}

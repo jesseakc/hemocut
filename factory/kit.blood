@@ -178,3 +178,20 @@ pub fn turntable_piece_keys(
     }
     keys
 }
+
+/// Image clip with explicit source dimensions (e.g. vertical 1080x1920 stage cards).
+pub fn image_clip_sized(
+    id: str,
+    name: str,
+    start_ms: u64,
+    dur_ms: u64,
+    src: str,
+    src_w: u64,
+    src_h: u64,
+    move keyframes: Vec<ClipKey>,
+) -> Clip {
+    Clip {
+        id: id.clone(), kind: "image", name: name.clone(), start_ms, dur_ms, src: src.clone(), src_kind: "image",
+        src_w, src_h, src_fps: 1, src_frames: 1, keyframes,
+    }
+}

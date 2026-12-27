@@ -7,14 +7,16 @@
 #   3. ffmpeg only encodes codec I/O, concatenates the shots, and muxes audio.
 #
 # Usage:
-#   bash factory/build.sh [--promo promo|android] [--rebuild]
+#   bash factory/build.sh [--promo promo|android|content] [--rebuild]
 #
 #   promo   CUT THE NIGHT launch trailer
 #   android ANDROID EDIT BAY: Blood + OpenCode + Media Favorites
+#   content CONTENT FACTORY: UI zooms, 3D stage, 3 posts a day
 #
 # Output:
 #   promo   -> factory/out/hemocut-promo.mp4 + hemocut-promo-poster.png
 #   android -> factory/out/hemocut-android-promo.mp4 + hemocut-android-promo-poster.png
+#   content -> factory/out/hemocut-content-factory.mp4 + hemocut-content-factory-poster.png
 #
 # Optional env:
 #   PROMO_OUT_DIR, PROMO_BUILD_DIR, FFMPEG, JOBS
@@ -35,7 +37,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) echo "hemocut-factory: unknown option '$1'" >&2; exit 2 ;;
@@ -50,6 +52,7 @@ case "$PROMO" in
         FINAL_NAME="hemocut-promo.mp4"
         POSTER_NAME="hemocut-promo-poster.png"
         TITLE_META="Hemocut - CUT THE NIGHT"
+        POSTER_SS="36.5"
         ;;
     android)
         DEFAULT_OUT="$ROOT/factory/out"
@@ -57,9 +60,18 @@ case "$PROMO" in
         FINAL_NAME="hemocut-android-promo.mp4"
         POSTER_NAME="hemocut-android-promo-poster.png"
         TITLE_META="Hemocut - ANDROID EDIT BAY"
+        POSTER_SS="36.5"
+        ;;
+    content)
+        DEFAULT_OUT="$ROOT/factory/out"
+        DEFAULT_BUILD="$ROOT/factory/build-content"
+        FINAL_NAME="hemocut-content-factory.mp4"
+        POSTER_NAME="hemocut-content-factory-poster.png"
+        TITLE_META="Hemocut - CONTENT FACTORY"
+        POSTER_SS="38.8"
         ;;
     *)
-        echo "hemocut-factory: unknown promo '$PROMO' (expected promo or android)" >&2
+        echo "hemocut-factory: unknown promo '$PROMO' (expected promo, android or content)" >&2
         exit 2
         ;;
 esac
@@ -171,7 +183,7 @@ FINAL="$OUT_DIR/$FINAL_NAME"
     "$FINAL"
 
 POSTER="$OUT_DIR/$POSTER_NAME"
-"$FFMPEG" -hide_banner -loglevel error -y -ss 36.5 -i "$FINAL" -frames:v 1 "$POSTER"
+"$FFMPEG" -hide_banner -loglevel error -y -ss "$POSTER_SS" -i "$FINAL" -frames:v 1 "$POSTER"
 
 echo
 echo "==> Promo built ($PROMO)"

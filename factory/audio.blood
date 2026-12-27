@@ -245,8 +245,9 @@ pub fn write_soundtrack(path: str, total_ms: u64) needs { std.sys.Fs } fails { E
         l += boom
         r += boom
 
-        // --- Master fade at the tail ---
-        let fade = if t > 39.3 { clampf((39.95 - t) / 0.65, 0.0, 1.0) } else { 1.0 }
+        // --- Master fade at the tail (works for any total length) ---
+        let end_s = total_ms.to_f64() / 1000.0
+        let fade = if t > end_s - 0.7 { clampf((end_s - 0.05 - t) / 0.65, 0.0, 1.0) } else { 1.0 }
         let fl = l * fade
         let fr = r * fade
         if fl.abs() > peak { peak = fl.abs() }

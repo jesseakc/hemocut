@@ -8,7 +8,7 @@ namespace hemocut_factory;
 // Kinetic typography, transition and 3D helpers
 // ---------------------------------------------------------------------------
 
-fn kinetic_keys(
+pub fn kinetic_keys(
     dur_ms: u64,
     x: f64,
     y: f64,
@@ -29,7 +29,7 @@ fn kinetic_keys(
     keys
 }
 
-fn blitz_keys(dur_ms: u64, x: f64, y: f64, scale: f64) -> Vec<ClipKey> {
+pub fn blitz_keys(dur_ms: u64, x: f64, y: f64, scale: f64) -> Vec<ClipKey> {
     let keys: Vec<ClipKey> = []
     let out_t = if dur_ms > 140u64 { dur_ms - 140u64 } else { dur_ms }
     keys.push(kc(0u64, x, y - 14.0, scale * 0.66, 0.0, 0.0))
@@ -41,7 +41,7 @@ fn blitz_keys(dur_ms: u64, x: f64, y: f64, scale: f64) -> Vec<ClipKey> {
 }
 
 /// Full-frame gradient flash (lives on a video track, under the 3D scene + text).
-fn flash_clip(id: str, start_ms: u64, dur_ms: u64, c1: str, c2: str, peak: f64) -> Clip {
+pub fn flash_clip(id: str, start_ms: u64, dur_ms: u64, c1: str, c2: str, peak: f64) -> Clip {
     let keys: Vec<ClipKey> = [
         kc(0u64, 0.0, 0.0, 1.0, 0.0, peak),
         kc(dur_ms, 0.0, 0.0, 1.0, 0.0, 0.0),
@@ -51,7 +51,7 @@ fn flash_clip(id: str, start_ms: u64, dur_ms: u64, c1: str, c2: str, peak: f64) 
 
 /// Camera-space point -> world coordinates, matching engine/render.blood's
 /// `world_to_cam`. Used to park full-screen wipe bars right in front of the lens.
-fn cam_point(cam: Camera, cx: f64, cy: f64, dist: f64) -> (f64, f64, f64) {
+pub fn cam_point(cam: Camera, cx: f64, cy: f64, dist: f64) -> (f64, f64, f64) {
     let y0 = cy
     let z0 = -dist
     let a = cam.rx * 0.017453292519943295
@@ -69,7 +69,7 @@ fn cam_point(cam: Camera, cx: f64, cy: f64, dist: f64) -> (f64, f64, f64) {
 
 /// Six tall colour bars that sweep across the lens as a 3D wipe. `mode == 0`
 /// covers the frame from the right; `mode == 1` exits to the left.
-fn wipe_objects(cam: Camera, start_ms: u64, wipe_ms: u64, tag: str, mode: u64) -> Vec<SceneObject> {
+pub fn wipe_objects(cam: Camera, start_ms: u64, wipe_ms: u64, tag: str, mode: u64) -> Vec<SceneObject> {
     let objs: Vec<SceneObject> = []
     let xs: [f64; 6] = [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75]
     for i in 0..6u64 {
@@ -177,7 +177,7 @@ fn core_keys(dur_ms: u64, steps: u64, cx: f64, cy: f64, cz: f64, size: f64) -> V
 }
 
 /// One bar of the 3D sparkle star. All bars share a centre and spin around Z.
-fn sparkle_bar(
+pub fn sparkle_bar(
     id: str,
     name: str,
     color: str,
@@ -208,7 +208,7 @@ fn sparkle_bar(
     box(id, name, color, 1.0, cx, cy, cz, 0.0, 0.0, rz0, sx, sy, sz, dur_ms, keys)
 }
 
-fn add_sparkle(mut objs: Vec<SceneObject>, dur_ms: u64) {
+pub fn add_sparkle(mut objs: Vec<SceneObject>, dur_ms: u64) {
     // An eight-point amber sparkle star hovering beside the favorites panel.
     let cx = 3.62
     let cy = 1.02
@@ -220,7 +220,7 @@ fn add_sparkle(mut objs: Vec<SceneObject>, dur_ms: u64) {
     objs.push(sparkle_bar("spark_core", "Spark core", "#f4f1ec", cx, cy, cz + 0.06, 0.0, 0.30, 0.30, 0.30, dur_ms))
 }
 
-fn ring_colors() -> Vec<str> {
+pub fn ring_colors() -> Vec<str> {
     let c: Vec<str> = []
     c.push("#57e6ff")
     c.push("#ffb547")
@@ -231,7 +231,7 @@ fn ring_colors() -> Vec<str> {
     c
 }
 
-fn ring_names() -> Vec<str> {
+pub fn ring_names() -> Vec<str> {
     let n: Vec<str> = []
     n.push("Orbiter cyan")
     n.push("Orbiter amber")

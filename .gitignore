@@ -15,4 +15,6 @@ __pycache__/
 # Generated promo factory output
 factory/build/
 factory/build-android/
+factory/build-content/
+factory/build-shorts/
 factory/out/

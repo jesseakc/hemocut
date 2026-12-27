@@ -61,6 +61,43 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 
 **[▶ Watch / download `hemocut-android-promo-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v2/hemocut-android-promo-1080p.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v2).
 
+### Third trailer — "CONTENT FACTORY" + 3x/day short-form drops
+
+[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v3)
+
+**"CONTENT FACTORY"** is the action cut, made for creators and agencies who
+want to post 3× a day:
+
+- **Zoomed UI interactions, animated in Blood** — a 3D diamond cursor glides
+  over the real Hemocut UI and clicks, amber click bursts fire, and **3D
+  keyframe diamonds pop on the real timeline** while the camera zooms in.
+- **Real flows** — zoom to **Apply plan** → applied by Blood; **Media
+  Favorites** over the fresh starred-library screenshots (`Star It.` → `Filter
+  It.`); click **Export** → zoom into the 4K60 render modal.
+- **Dynamic 3D stage** — the desktop screenshot floats as a hero screen on a
+  lit 3D stage with pillars, runway, orbiting cubes and camera tilt/punch-ins;
+  the 3D Scene preview comes alive with a spinning H mark and orbit ring.
+- **Content factory copy** — `3 POSTS A DAY`, `SHORT FORM VIDEO`,
+  `ONE TIMELINE // POST EVERYWHERE`, and an end card that **shares the repo**:
+  `github.com/jesseakc/hemocut`.
+
+```sh
+bash factory/build.sh --promo content   # → factory/out/hemocut-content-factory.mp4
+```
+
+**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v3/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
+
+**Short-form drops (post 3× a day):** three 12-second **vertical 1080×1920**
+videos built in Blood — Content Factory, Media Favorites, Android Edit Bay —
+each with its own poster and captions/calendar in
+[`factory/SHORTS.md`](factory/SHORTS.md):
+
+```sh
+bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
+```
+
+**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v1)** · [posting calendar + caption bank](factory/SHORTS.md).
+
 ## What it does today
 
 - **4K UHD at 60 fps, end to end** — new projects start at **3840×2160 · 60 fps** (720 frames for a 12 s cut). The timeline, timecode, preview, engine and MP4 export all run at 60 fps; exports are true 3840×2160 H.264 (High@5.2) frames rendered by the Blood engine. The demo project exports to a 12 s 4K60 MP4 in about **60 seconds** on the 12-core dev box, and the mobile-width preview held **60 fps** in testing. Existing projects can switch resolution/fps in **Projects → Current project** (2D offsets/keyframes are rescaled to keep the composition).
@@ -73,7 +110,7 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 - **AI Director on OpenCode Go** — talks to OpenCode Go's chat-completions models using *your* key. It reads the current project (and, with vision models, the current preview frame), replies with a short note plus a validated **edit plan**, and nothing changes until you tap **Apply plan**. Plans are executed by the Blood engine, so a bad model reply becomes an error, not a corrupt project.
 - **Zero-dependency studio server** (`studio/`, Node ≥ 20) — static PWA host, project store, ffmpeg media ingest/export, SSE proxy for OpenCode Go, usage meters, server-side key storage.
 - **Media in, MP4 out** — upload photos and videos (fast 640×360 / 12 fps proxies for editing, up to 2 minutes), scrub a live browser preview, render PNG frames with the engine for comparison, export H.264 MP4 rendered by `hemocut-engine render-seq` and encoded by ffmpeg. Originals are kept on the server: for exports, photos are re-read at export resolution and video clips are re-extracted from the original at the export frame rate/resolution for just the range you use, within a temp-disk budget (full → half-resolution → proxy fallback), then the temp frames are deleted. Exports report which clips were masters vs. proxies.
-- **Media Favorites** — tap the amber star on any media card to favorite it; favorites persist in the media metadata (`meta.json`), survive reloads, and the Media panel's **All / Favorites** filter shows starred items at a glance (`PATCH /api/projects/:id/media/:mid { favorite }`).
+- **Media Favorites** — tap the amber star on any media card to favorite it; favorites persist in the media metadata (`meta.json`), survive reloads, and the Media panel's **All / Favorites** filter shows starred items at a glance (`PATCH /api/projects/:id/media/:mid { favorite }`). See [`desktop-media-favorites.webp`](docs/assets/desktop-media-favorites.webp) / [`desktop-media-favorites-filter.webp`](docs/assets/desktop-media-favorites-filter.webp).
 
 Dark "night edit bay" UI, oxblood crimson on ink, Syne + IBM Plex, pixel-font titles, and a timeline that shows your 3D layer alongside footage and titles.
 
@@ -180,6 +217,10 @@ factory/                Blood package "hemocut_factory": promo trailer factory
   canvas.blood, media.blood  screenshot cards, phones, shadows, backdrops
   promo.blood            8 shot projects: 3D choreography + titles + timing
   android.blood          second trailer: ANDROID EDIT BAY (Blood + OpenCode + Favorites)
+  content.blood          third trailer: CONTENT FACTORY (UI zooms + 3D stage + cursor/keyframes)
+  shorts.blood           vertical 1080x1920 short-form drops (short1|short2|short3)
+  build-shorts.sh        3x/day vertical drops -> factory/out/shorts/*.mp4
+  SHORTS.md              3x/day posting calendar, caption bank and alt text
   audio.blood            original 120 BPM synthwave soundtrack synthesizer
   build.sh               factory -> engine render-seq -> ffmpeg pipeline
   PROMPT.md, README.md   creative brief, shot list, remix prompts, guide

@@ -152,3 +152,52 @@ bash factory/build.sh --promo android
 # → factory/out/hemocut-android-promo.mp4
 # → factory/out/hemocut-android-promo-poster.png
 ```
+
+---
+
+# Third trailer — "CONTENT FACTORY" (`--promo content`)
+
+## The master prompt
+
+> **Make a fast, action-packed 40-second 1920×1080 launch film for Hemocut as
+> a CONTENT FACTORY: 3 posts a day, short form video, built on Blood +
+> OpenCode. It has to feel like a live product demo on a 3D stage — zooms into
+> the real UI, a 3D cursor that moves and clicks, click bursts, keyframes
+> popping onto the timeline, and the repo shared at the end.**
+>
+> Every frame is rendered by the Hemocut Blood engine. Permission to go big:
+> punch zooms with smoothstep easing, kinetic split titles, word slams on every
+> beat, 3D colour-bar wipes across every cut, beat flashes.
+>
+> **UI zoom shots:** compose full-bleed 1920×1080 plates at 1728×1080 (screenshot
+> at 1440×900 mapped as `(96 + 1.2x, 1.2y)`), then animate `x/y/scale` keyframes
+> to zoom into the real timeline, chat panel, media library and export modal.
+> A 3D cursor (amber halo + paper core box at 1 unit in front of the camera)
+> follows screen-space paths; click sparks burst from clicks; amber keyframe
+> diamonds spin and pop along the real timeline. The 3D Scene preview zooms in
+> and a 3D H mark + orbit ring spin in front of the monitor.
+>
+> **3D stage shot:** the desktop screenshot floats as a 1248×780 hero screen on
+> a stage backdrop with pillars, runway, floor grid and an orbit ring of 8
+> cubes; the whole frame tilts, pans and punches in on the beat.
+
+## Shot list (40.0 s @ 30 fps = 1,200 frames)
+
+| # | Time | Title / copy | Action |
+| --- | --- | --- | --- |
+| 1 | 0–4 s | `CONTENT` → `FACTORY` → `3 POSTS A DAY` / `SHORT FORM VIDEO // EVERY DAY` | Three 3D post slabs (phone bodies + neon screens) pop one per beat on stage; orbit cubes; cyan flash; 3D wipe out |
+| 2 | 4–8 s | `SCREENSHOTS` / `ON A 3D STAGE` / `NOT A FLAT DEMO // EVERY LAYER MOVES` | Stage hero screenshot card with camera tilt/punch, pillars, orbit cubes, flashes, wipe out |
+| 3 | 8–14 s | `KEYFRAME IT.` / `INTUITIVE TIMELINE // TAP. DRAG. DONE.` then `3D SCENE // LIVE PREVIEW` / `WATCH IT MOVE.` | Zoom into timeline; 3D cursor clicks 3 spots, click sparks, 5 keyframe diamonds pop on clips; 3D bar wipe mid-shot; zoom into 3D preview with spinning H mark + orbit ring; 3D cursor clicks play |
+| 4 | 14–20 s | `AI DIRECTOR // OPENCODE GO` / `TAP APPLY.` then `APPLIED // 4 EDITS // 0 CORRUPTION` / `BLOOD DOES THE REST.` | Zoom to Apply plan, 3D cursor clicks (spark burst); mid wipe to applied screenshot and zoom out to reveal the new timeline track |
+| 5 | 20–26 s | `MEDIA FAVORITES // NEW` / `STAR IT.` then `ONE TAP // FAVORITES ONLY` / `FILTER IT.` | Zoom to real media panel; 3D cursor clicks FAVORITES chip; flash cut to filtered view; 3D sparkle diamonds pop on the 3 starred cards |
+| 6 | 26–30 s | `CONTENT FACTORY // SHIPPED DAILY` / `3 POSTS A DAY` → `CONTENT FACTORY` / `SHORT FORM VIDEO // EVERY DAY` → `ONE TIMELINE // POST EVERYWHERE` | Three-phone stage trio with orbit cubes + 3D sparkle; dynamic zoom/rotation; beat flash mid-shot |
+| 7 | 30–34 s | `DROP. CUT. EXPORT.` / `4K60 EXPORT` then `BLOOD RENDERS // FFMPEG ENCODES` / `RENDER & GO.` | Zoom to Export button, 3D cursor clicks; mid wipe to 4K60 render modal, zoom in, cursor clicks Render & export |
+| 8 | 34–40 s | `HEMOCUT` / `CONTENT FACTORY` / `BLOOD ENGINE + OPENCODE DIRECTOR` / `github.com/jesseakc/hemocut` / top `SHARE THE REPO // OPEN SOURCE // MIT` | H mark + inner/outer orbit rings + pillars; double impact flashes; URL slams in on the 38 s hit |
+
+## Short-form drops (`short1|short2|short3`)
+
+Vertical 1080×1920, 30 fps, 12 s, 3 shots of 4 s each, same 12 s Blood
+soundtrack (impacts at 0/4/8 s). Big portrait phone mockups and a vertical
+favorites panel float on a vivid gradient backdrop with orbit cubes, corner
+cubes and 3D wipes; kinetic titles + repo share at the end. See
+[`SHORTS.md`](SHORTS.md) for the 3x/day calendar and caption bank.

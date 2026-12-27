@@ -3,14 +3,15 @@
 ///   build [--promo NAME] [--out DIR] [--assets DIR] [--footage DIR]
 ///
 /// `--promo promo` (default) builds CUT THE NIGHT; `--promo android` builds the
-/// Android edit bay trailer (Blood + OpenCode + Media Favorites).
+/// Android edit bay trailer; `--promo content` builds CONTENT FACTORY;
+/// `--promo short1|short2|short3` builds the 12 s vertical short-form drops.
 ///
 /// Writes media/<id>/00000.rgba footage frames, shots/*.json engine projects,
 /// plan.tsv for the renderer script, and creative-brief.md.
 namespace hemocut_factory;
 
 fn usage() -> str {
-    "hemocut-factory: build a Hemocut promo package\n\nusage:\n  hemocut-factory build [--promo promo|android] [--out DIR] [--assets DIR] [--footage DIR]\n"
+    "hemocut-factory: build a Hemocut promo package\n\nusage:\n  hemocut-factory build [--promo promo|android|content|short1|short2|short3] [--out DIR] [--assets DIR] [--footage DIR]\n"
 }
 
 fn parse_args(args: Vec<str>) -> (str, str, str, str) fails { Error } {
@@ -35,8 +36,8 @@ fn parse_args(args: Vec<str>) -> (str, str, str, str) fails { Error } {
             fail Error.Msg { detail: "unknown option '$flag'\n\n${usage()}" }
         }
     }
-    if promo != "promo" && promo != "android" {
-        fail Error.Msg { detail: "unknown promo '$promo' (expected promo or android)" }
+    if promo != "promo" && promo != "android" && promo != "content" && promo != "short1" && promo != "short2" && promo != "short3" {
+        fail Error.Msg { detail: "unknown promo '$promo' (expected promo, android, content, short1, short2 or short3)" }
     }
     (out, assets, footage, promo)
 }
@@ -48,6 +49,14 @@ pub fn main() -> u8 {
             let (out, assets, footage, promo) = parse_args(args)?
             if promo == "android" {
                 build_android(out, assets, footage)?
+            } else if promo == "content" {
+                build_content(out, assets, footage)?
+            } else if promo == "short1" {
+                build_short(out, assets, footage, 1u64)?
+            } else if promo == "short2" {
+                build_short(out, assets, footage, 2u64)?
+            } else if promo == "short3" {
+                build_short(out, assets, footage, 3u64)?
             } else {
                 build(out, assets, footage)?
             }

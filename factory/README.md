@@ -1,18 +1,24 @@
 # Hemocut Video Factory
 
 A Blood-native promo video factory for Hemocut. It turns dropped-in screenshots
-into complete 40-second trailers — `promo` ("CUT THE NIGHT") and `android`
-("ANDROID EDIT BAY", promoting the Android editor built on Blood + OpenCode and
-the new Media Favorites feature):
+into complete 40-second trailers and 12-second vertical short-form drops —
+`promo` ("CUT THE NIGHT"), `android` ("ANDROID EDIT BAY", Blood + OpenCode +
+Media Favorites), `content` ("CONTENT FACTORY": UI zoom interactions with a 3D
+cursor, click bursts, timeline keyframe diamonds, a 3D stage and "3 posts a
+day" copy) and `short1|short2|short3` (12 s vertical 1080×1920 drops):
 
 - **Blood factory** (`bin/hemocut-factory`, package `factory/`):
   - composites screenshots into rounded desktop cards and phone mockups on
     branded backdrops (`canvas.blood`, `media.blood`, using `pkg/image`),
-  - writes **8 shot projects** in the Hemocut engine schema with 3D
-    choreography, keyframes and pixel titles (`promo.blood` for CUT THE NIGHT,
-    `android.blood` for ANDROID EDIT BAY with kinetic titles, 3D colour-bar
-    wipes, a 3D sparkle star and the composited Media Favorites panel;
-    shared 3D/kit helpers in `kit.blood`),
+  - writes **8 shot projects** per landscape trailer and **3 shots** per
+    vertical short in the Hemocut engine schema with 3D choreography,
+    keyframes and pixel titles (`promo.blood` for CUT THE NIGHT; `android.blood`
+    for ANDROID EDIT BAY with kinetic titles, 3D colour-bar wipes, a 3D
+    sparkle star and the composited Media Favorites panel; `content.blood` for
+    CONTENT FACTORY with full-bleed UI zoom plates, 3D diamond cursor +
+    click sparks + keyframe diamonds, a 3D stage hero card and a 3D Scene live
+    preview; `shorts.blood` for the vertical 1080×1920 drops; shared 3D/kit
+    helpers in `kit.blood`),
   - synthesizes an original **40 s, 120 BPM synthwave soundtrack** as a 48 kHz
     stereo WAV (`audio.blood`),
   - writes `build/plan.tsv`, `build/media/`, `build/shots/`, and
@@ -28,8 +34,13 @@ Output:
 
 - `--promo promo` (default): `factory/out/hemocut-promo.mp4` + `hemocut-promo-poster.png`
 - `--promo android`: `factory/out/hemocut-android-promo.mp4` + `hemocut-android-promo-poster.png`
+- `--promo content`: `factory/out/hemocut-content-factory.mp4` + `hemocut-content-factory-poster.png`
+- `bash factory/build-shorts.sh`: `factory/out/shorts/short-01-content-factory.mp4`,
+  `short-02-media-favorites.mp4`, `short-03-android-edit-bay.mp4` (+ posters)
 
-Both are 1920×1080, 30 fps, 40 s, H.264 Main@4.0 / AAC-LC, ~24 MB.
+Landscape masters are 1920×1080, 30 fps, 40 s, H.264 Main@4.0 / AAC-LC, ~24 MB.
+Vertical shorts are 1080×1920, 30 fps, 12 s, H.264 Main@4.2 / AAC-LC, ~9–11 MB.
+The 3x/day posting calendar and caption bank live in [`SHORTS.md`](SHORTS.md).
 
 ## Requirements
 
@@ -46,6 +57,8 @@ The factory package depends only on Blood's first-party `image` package
 ```sh
 bash factory/build.sh                    # CUT THE NIGHT (uses existing bin/ binaries if present)
 bash factory/build.sh --promo android    # ANDROID EDIT BAY
+bash factory/build.sh --promo content    # CONTENT FACTORY
+bash factory/build-shorts.sh             # 3x/day vertical shorts (1080x1920)
 bash factory/build.sh --rebuild          # rebuilds bin/hemocut-engine and bin/hemocut-factory
 ```
 
@@ -59,6 +72,8 @@ Individual pieces:
 # just regenerate footage, shot JSON, soundtrack and creative brief
 ./bin/hemocut-factory build --promo promo   --out factory/build         --assets docs/assets --footage factory/footage
 ./bin/hemocut-factory build --promo android --out factory/build-android --assets docs/assets --footage factory/footage
+./bin/hemocut-factory build --promo content --out factory/build-content --assets docs/assets --footage factory/footage
+./bin/hemocut-factory build --promo short1  --out factory/build-shorts/short-01 --assets docs/assets --footage factory/footage
 
 # validate one shot with the engine
 ./bin/hemocut-engine info < factory/build/shots/01_hook.json
