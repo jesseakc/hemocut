@@ -63,16 +63,21 @@ bash factory/build.sh --promo android   # → factory/out/hemocut-android-promo.
 
 ### Third trailer — "CONTENT FACTORY" + 3x/day short-form drops
 
-[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v5)
+[![Hemocut Content Factory trailer poster](docs/assets/hemocut-content-factory-poster.png)](https://github.com/jesseakc/hemocut/releases/tag/promo-v6)
 
 **"CONTENT FACTORY"** is the action cut, made for creators and agencies who
 want to post 3× a day — and to show how an entire video gets edited in
 **10 minutes** from real footage:
 
-- **Real human footage** — a potter showing a glazed vase and hands shaping a
-  bowl on the wheel, staged as portrait footage cards on a 3D stage with
-  flying cubes, callouts and kinetic type (`factory/footage/real/`). No
-  footage of anyone who asked not to be on camera is included.
+- **Real human footage** — four pottery clips staged as portrait footage cards
+  on a 3D stage with flying cubes, callouts and kinetic type: potter showing a
+  glazed vase (hook), then a 3-clip pottery montage of hands throwing on the
+  wheel, hands trimming a pot, and shelves of finished pottery
+  (`factory/footage/real/`). No footage of anyone who asked not to be on
+  camera is included.
+- **New title font** — Press Start 2P (SIL OFL 1.1) rasterized onto its native
+  8×8 grid replaces the old IBM VGA pixel font across the Blood engine and
+  preview (new arcade/blocky titles in the trailer, shorts and app).
 - **10-minute edit highlight** — `YOUR FOOTAGE → YOUR STORY → 10 MINUTE EDIT`,
   `EDIT ANY VIDEO IN 10 MINUTES`, `READY TO POST IN 10 MINUTES`.
 - **More timeline + AI ease** — a longer timeline zoom with 3D cursor clicks,
@@ -94,9 +99,10 @@ want to post 3× a day — and to show how an entire video gets edited in
   under two 3D press plates with amber lips, then spring up into a chunky clay
   **H** mark while cubes burst out of the mold; clay also appears in two of the
   vertical shorts.
-- **Real-footage showcase** — full stage cards of the potter at the wheel with
-  callout tags `[ HAND-THROWN ]`, `[ SMALL BATCH ]`, `[ WHEEL THROWN ]` and
-  `[ 3D ASSET: CLAY H ]` popping over the footage alongside flying 3D objects.
+- **Real-pottery showcase (20–26 s)** — three 2-second clips on stage:
+  wheel (`[ HAND-THROWN ]`, `[ SMALL BATCH ]`), trimming (`[ TRIMMED BY HAND ]`,
+  `[ READY TO GLAZE ]`), and shelves (`[ GLAZED & FIRED ]`, `[ 3D ASSET: CLAY H ]`)
+  with flying 3D objects over each clip.
 - **Content factory copy** — `3 POSTS A DAY`, `SHORT FORM VIDEO`,
   `ONE TIMELINE // POST EVERYWHERE`, and an end card that **shares the repo**:
   `github.com/jesseakc/hemocut`.
@@ -105,20 +111,20 @@ want to post 3× a day — and to show how an entire video gets edited in
 bash factory/build.sh --promo content   # → factory/out/hemocut-content-factory.mp4
 ```
 
-**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v5/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
+**[▶ Watch / download `hemocut-content-factory-1080p.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v6/hemocut-content-factory-1080p.mp4)** (19 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v3).
 
 **Short-form drops (post 3× a day):** three 12-second **vertical 1080×1920**
 videos built in Blood — Content Factory, Media Favorites, Android Edit Bay —
-now with **real potter footage full-bleed** in drops 1 and 3 (hands on the
-wheel; potter showing a vase), flying 3D objects in every shot, and a clay
-**H** molded under press plates in drops 1 and 3; each with its own poster and
+now with **real pottery footage full-bleed** in drops 1 and 3 (wheel + trim in
+drop 1; potter showing a vase + finished pottery shelves in drop 3), flying 3D
+objects in every shot, and a clay **H** molded under press plates in drops 1 and 3; each with its own poster and
 captions/calendar in [`factory/SHORTS.md`](factory/SHORTS.md):
 
 ```sh
 bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
 ```
 
-**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v3)** · [posting calendar + caption bank](factory/SHORTS.md).
+**[▶ Shorts release `shorts-v1`](https://github.com/jesseakc/hemocut/releases/tag/shorts-v4)** · [posting calendar + caption bank](factory/SHORTS.md).
 
 ## What it does today
 
@@ -127,7 +133,7 @@ bash factory/build-shorts.sh            # → factory/out/shorts/short-0*.mp4
 - **Blood engine** (`engine/`, compiled with Blood 0.0.23) — owns the project model, all edit operations, validation and **every exported frame**. Deterministic CPU compositor with:
   - layered gradient cards, images and video clips with pan/zoom/rotate/opacity keyframes,
   - a lit, flat-shaded **3D scene** (boxes and double-sided planes, Euler transforms, keyframes, perspective camera, near-plane clipping, painter sort),
-  - an 8×8 bitmap-font **title renderer** (public-domain font8x8),
+  - an 8×8 bitmap-font **title renderer** (Press Start 2P, SIL OFL 1.1),
   - strict atomic edits: an invalid plan changes nothing.
 - **AI Director on OpenCode Go** — talks to OpenCode Go's chat-completions models using *your* key. It reads the current project (and, with vision models, the current preview frame), replies with a short note plus a validated **edit plan**, and nothing changes until you tap **Apply plan**. Plans are executed by the Blood engine, so a bad model reply becomes an error, not a corrupt project.
 - **Zero-dependency studio server** (`studio/`, Node ≥ 20) — static PWA host, project store, ffmpeg media ingest/export, SSE proxy for OpenCode Go, usage meters, server-side key storage.
@@ -254,7 +260,7 @@ engine/                 Blood package "hemocut" (the compute core)
   keyframe.blood        smoothstep keyframe sampling for clips and 3D objects
   edit.blood            validation, id generation, 20 edit ops, atomic apply_ops
   render.blood          deterministic CPU compositor: layers, text, media, 3D, PPM helpers
-  font.blood            GENERATED bitmap font table (font8x8, public domain)
+  font.blood            GENERATED bitmap font table (Press Start 2P, SIL OFL 1.1)
   template.blood        the starter demo project
   main.blood            CLI: apply, info, template, render, render-seq, version
   engine_tests.blood    15 Blood tests (ops, validation, keyframes, 4K render, pixel assertions)
@@ -263,8 +269,9 @@ studio/                 Node server + PWA (no dependencies)
   lib/                  config, engine bridge, OpenCode Go client, Director, media/ffmpeg, projects
   public/               index.html, styles.css, js/{app,api,render,font8}.js, sw.js, manifest, fonts, icons
   test/                 node:test suites: director, OpenCode Go client, engine bridge, server E2E
-scripts/gen-font.mjs    generates font.blood + font8.js from shared/font8x8_basic.h
-shared/                 font source + generated font8.json
+scripts/gen-font.mjs    generates font.blood + font8.js from shared/font8-pressstart2p.json
+scripts/rasterize-font.py  rasterizes Press Start 2P onto its native 8x8 grid
+shared/                 Press Start 2P TTF + OFL license + generated font8.json
 docs/                   architecture, engine, ai-director, phone, roadmap, assets/screenshots
 .github/workflows/ci.yml
 ```
@@ -300,7 +307,7 @@ Measured on the development machine (12-core x86-64, Linux, Blood 0.0.23):
 
 - [Blood](https://github.com/anomalyco/blood) — the language and engine runtime (pre-alpha).
 - [OpenCode Go](https://opencode.ai/docs/console/go/) — model access and usage metering.
-- `font8x8_basic` by Daniel Hepper, based on IBM public-domain VGA fonts (Public Domain) — bundled in `shared/font8x8_basic.h`.
+- Press Start 2P by The Press Start 2P Project Authors (SIL OFL 1.1) — bundled in `shared/PressStart2P-Regular.ttf` with `shared/OFL-PressStart2P.txt`, rasterized to 8×8 bitmap glyphs for `engine/font.blood` and `studio/public/js/font8.js`. Legacy public-domain `font8x8_basic` remains in `shared/font8x8_basic.h` as a fallback.
 - Syne and IBM Plex typefaces (SIL OFL 1.1) — bundled latin subsets in `studio/public/fonts/` with license notes.
 - ffmpeg for codec I/O.
 

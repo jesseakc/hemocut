@@ -48,10 +48,12 @@ plates (`fly` / `clay_press_objects` in `content.blood`, reused by `shorts.blood
 
 Real human footage lives in `factory/footage/real/` (muted vertical shortcut
 clips; see its README). `build.sh --promo content` extracts raw 504×896 frames
-and `make_real_stage_sequence` (`media.blood`) composites them into 1920×1080
+for `real_man`, `real_wheel`, `real_trim`, `real_shelf` and
+`make_real_stage_sequence` (`media.blood`) composites them into 1920×1080
 stage-card sequences in Blood; `build-shorts.sh` extracts 810×1440 raw frames
-straight into the short's media root for full-bleed footage. Engine projects
-reference these with `video_clip_sized` (`kit.blood`); ffmpeg is codec I/O only.
+straight into the short's media root (wheel + trim for drop 1, potter + shelves
+for drop 3) for full-bleed footage. Engine projects reference these with
+`video_clip_sized` (`kit.blood`); ffmpeg is codec I/O only.
 
 ## Requirements
 

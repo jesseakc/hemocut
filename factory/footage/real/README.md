@@ -8,17 +8,17 @@ anyone who has asked not to appear on camera.**
 
 | Clip | Length | What's in it | Used in |
 | --- | --- | --- | --- |
-| `real_man.mp4` | 4 s | Potter holding a large glazed vase in the studio | Trailer shot 1, Short 3A |
-| `real_wheel.mp4` | 6 s | Hands shaping a bowl on the potter's wheel | Trailer shot 5, Short 1A |
-| `real_trim.mp4` | 4 s | Hands trimming a leather-hard pot | Alternate / remix spare |
-| `real_shelf.mp4` | 6 s | Shelves of finished pottery, slow pan | Alternate / remix spare |
+| `real_man.mp4` | 4 s | Potter holding a large glazed vase in the studio | Trailer shot 1, Short 3A (0–2 s) |
+| `real_wheel.mp4` | 6 s | Hands shaping a bowl on the potter's wheel | Trailer shot 5 (phase A), Short 1A (0–2 s) |
+| `real_trim.mp4` | 4 s | Hands trimming a leather-hard pot | Trailer shot 5 (phase B), Short 1A (2–4 s) |
+| `real_shelf.mp4` | 6 s | Shelves of finished pottery, slow pan | Trailer shot 5 (phase C), Short 3A (2–4 s) |
 | `real_dog.mp4` | 4 s | Studio dog by the bisque bowls | Alternate / remix spare |
 
 ## How they enter the video (still 100% Blood-engine frames)
 
 1. `factory/build.sh --promo content` extracts raw 504×896 RGBA frames (24 fps)
-   from `real_man.mp4` / `real_wheel.mp4` into `<build>/rawfootage/<clip>/`
-   using ffmpeg purely as codec I/O.
+   from `real_man.mp4`, `real_wheel.mp4`, `real_trim.mp4` and `real_shelf.mp4`
+   into `<build>/rawfootage/<clip>/` using ffmpeg purely as codec I/O.
 2. The Blood factory (`make_real_stage_sequence` in `factory/media.blood`)
    composites every frame into a 1920×1080 3D-stage sequence: branded backdrop,
    amber/cyan glow, rounded bezel and the portrait footage card.

@@ -96,11 +96,13 @@ build_one() {
     mkdir -p "$dir" "$dir/renders"
     echo "==> Short $variant: $slug"
     if [ "$variant" = "1" ]; then
-        echo "  extracting real potter wheel footage (vertical)"
+        echo "  extracting real pottery footage (vertical: wheel + trim)"
         extract_vertical real_wheel 96 "$dir/media/real_wheel"
+        extract_vertical real_trim 96 "$dir/media/real_trim"
     elif [ "$variant" = "3" ]; then
-        echo "  extracting real potter footage (vertical)"
+        echo "  extracting real pottery footage (vertical: potter + shelves)"
         extract_vertical real_man 96 "$dir/media/real_man"
+        extract_vertical real_shelf 96 "$dir/media/real_shelf"
     fi
     "$ROOT/bin/hemocut-factory" build --promo "short$variant" \
         --out "$dir" --assets "$ROOT/docs/assets" --footage "$ROOT/factory/footage"

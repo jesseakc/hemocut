@@ -51,4 +51,4 @@ Please report vulnerabilities privately via GitHub Security Advisories on `jesse
 - Studio: Node.js built-ins only, no npm dependencies.
 - Engine: Blood `std` only, no third-party packages, no FFI; built with Clang.
 - External binaries: `hemocut-engine` (built from this repo), `ffmpeg`, `ffprobe`.
-- Browser assets: self-hosted JS/CSS/fonts/icons; no CDN or third-party requests. Fonts are OFL subsets; font8x8 is public domain.
+- Browser assets: self-hosted JS/CSS/fonts/icons; no CDN or third-party requests. Fonts are OFL (Syne, IBM Plex, Press Start 2P); legacy font8x8 fallback is public domain.

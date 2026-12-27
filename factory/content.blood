@@ -665,8 +665,8 @@ fn shot_director_interaction() -> Project {
     }
 }
 
-/// 20-26 s: real human footage (hands on the wheel) on a 3D stage, callout
-/// overlays and 3D objects flying in/out — "AI adds callouts + 3D assets".
+/// 20-26 s: three real pottery clips on a 3D stage in quick 2 s phases
+/// (wheel -> trim -> shelves) with callout tags and flying 3D objects.
 fn shot_real_footage() -> Project {
     let dur = 6000u64
     let cam = straight_cam()
@@ -676,50 +676,80 @@ fn shot_real_footage() -> Project {
     add_sparkle(mut objs, dur)
     objs.push(fly(cam, "fly_r1", 260u64, 560u64, "#57e6ff", 140.0, 140.0, 140.0, 2120.0, 240.0, -200.0, 820.0, -80.0, 1.24, 1.4))
     objs.push(fly(cam, "fly_r2", 1150u64, 560u64, "#ffb547", 115.0, 115.0, 32.0, -200.0, 160.0, 2120.0, 900.0, 80.0, 1.34, -1.5))
-    objs.push(fly(cam, "fly_r3", 2100u64, 540u64, "#8b6cff", 105.0, 105.0, 105.0, 2120.0, 890.0, -200.0, 200.0, -60.0, 1.20, 1.4))
-    objs.push(fly(cam, "fly_r4", 3250u64, 540u64, "#6ee7a8", 110.0, 110.0, 110.0, -200.0, 260.0, 2120.0, 880.0, 70.0, 1.22, 1.5))
-    objs.push(fly(cam, "fly_r5", 4300u64, 520u64, "#ff2e51", 220.0, 64.0, 64.0, 2120.0, 160.0, -200.0, 880.0, 70.0, 1.15, -1.1))
-    objs.push(fly(cam, "fly_r6", 5120u64, 500u64, "#57e6ff", 100.0, 100.0, 30.0, -200.0, 920.0, 2120.0, 220.0, 70.0, 1.28, -1.6))
+    objs.push(fly(cam, "fly_r3", 1920u64, 480u64, "#8b6cff", 100.0, 100.0, 100.0, 2120.0, 890.0, -200.0, 200.0, -60.0, 1.20, 1.4))
+    objs.push(fly(cam, "fly_r4", 3050u64, 540u64, "#6ee7a8", 110.0, 110.0, 110.0, -200.0, 260.0, 2120.0, 880.0, 70.0, 1.22, 1.5))
+    objs.push(fly(cam, "fly_r5", 3920u64, 480u64, "#ff2e51", 220.0, 64.0, 64.0, 2120.0, 160.0, -200.0, 880.0, 70.0, 1.15, -1.1))
+    objs.push(fly(cam, "fly_r6", 4520u64, 500u64, "#57e6ff", 100.0, 100.0, 30.0, -200.0, 920.0, 2120.0, 220.0, 70.0, 1.28, -1.6))
+    objs.push(fly(cam, "fly_r7", 5180u64, 460u64, "#ffb547", 92.0, 92.0, 92.0, 2120.0, 900.0, -200.0, 180.0, -60.0, 1.22, 1.5))
     let w0 = wipe_objects(cam, 0u64, 300u64, "wipe_in", 1u64)
     for o in move w0 { objs.push(o) }
     let w1 = wipe_objects(cam, 5700u64, 300u64, "wipe_out", 0u64)
     for o in move w1 { objs.push(o) }
 
-    let bg_keys: Vec<ClipKey> = [
-        kc(0u64, -12.0, 0.0, 1.02, 0.0, 1.0),
-        kc(6000u64, 12.0, 0.0, 1.02, 0.0, 1.0),
+    let bg_a: Vec<ClipKey> = [
+        kc(0u64, -10.0, 0.0, 1.02, 0.0, 1.0),
+        kc(2000u64, 10.0, 0.0, 1.02, 0.0, 1.0),
     ]
-    let real_keys: Vec<ClipKey> = [
-        kc(0u64, 40.0, 14.0, 1.09, 1.4, 1.0),
-        kc(900u64, 6.0, 0.0, 1.01, -0.6, 1.0),
-        kc(1900u64, -14.0, -6.0, 1.05, 0.8, 1.0),
-        kc(2900u64, 0.0, 0.0, 1.01, 0.0, 1.0),
-        kc(3300u64, -12.0, -4.0, 1.06, 0.9, 1.0),
-        kc(4600u64, 10.0, 6.0, 1.02, -0.7, 1.0),
-        kc(5700u64, 0.0, 0.0, 1.04, 0.0, 1.0),
-        kc(6000u64, 0.0, 0.0, 1.08, 0.0, 1.0),
+    let bg_b: Vec<ClipKey> = [
+        kc(0u64, 10.0, 0.0, 1.02, 0.0, 1.0),
+        kc(2000u64, -10.0, 0.0, 1.02, 0.0, 1.0),
     ]
+    let bg_c: Vec<ClipKey> = [
+        kc(0u64, -8.0, 0.0, 1.02, 0.0, 1.0),
+        kc(2000u64, 8.0, 0.0, 1.02, 0.0, 1.0),
+    ]
+    let keys_wheel: Vec<ClipKey> = [
+        kc(0u64, 34.0, 14.0, 1.08, 1.2, 1.0),
+        kc(850u64, 4.0, 0.0, 1.02, -0.5, 1.0),
+        kc(2000u64, -10.0, 4.0, 1.05, 0.5, 1.0),
+    ]
+    let keys_trim: Vec<ClipKey> = [
+        kc(0u64, -28.0, -10.0, 1.08, -1.2, 1.0),
+        kc(850u64, 0.0, 0.0, 1.02, 0.5, 1.0),
+        kc(2000u64, 10.0, 4.0, 1.05, -0.5, 1.0),
+    ]
+    let keys_shelf: Vec<ClipKey> = [
+        kc(0u64, 26.0, 10.0, 1.08, 1.0, 1.0),
+        kc(850u64, 0.0, 0.0, 1.02, -0.6, 1.0),
+        kc(2000u64, -10.0, -4.0, 1.05, 0.4, 1.0),
+    ]
+    let bg_clips: Vec<Clip> = []
+    bg_clips.push(image_clip("c_bg_a", "Amber backdrop", 0u64, 2000u64, "backdrop_amber", bg_a))
+    bg_clips.push(image_clip("c_bg_b", "Cyan backdrop", 2000u64, 2000u64, "backdrop_android", bg_b))
+    bg_clips.push(image_clip("c_bg_c", "Teal backdrop", 4000u64, 2000u64, "backdrop_teal", bg_c))
+    let real_clips: Vec<Clip> = []
+    real_clips.push(video_clip_sized("c_real_wheel", "Wheel footage", 0u64, 2000u64, "real_stage_wheel", 1920u64, 1080u64, 24u64, 96u64, keys_wheel))
+    real_clips.push(video_clip_sized("c_real_trim", "Trim footage", 2000u64, 2000u64, "real_stage_trim", 1920u64, 1080u64, 24u64, 96u64, keys_trim))
+    real_clips.push(video_clip_sized("c_real_shelf", "Shelf footage", 4000u64, 2000u64, "real_stage_shelf", 1920u64, 1080u64, 24u64, 96u64, keys_shelf))
+
     let tracks: Vec<Track> = [
-        video_track("t_bg", "Amber backdrop", [image_clip("c_bg", "Amber backdrop", 0u64, dur, "backdrop_amber", bg_keys)]),
-        video_track("t_real", "Real wheel footage", [video_clip_sized("c_real_wheel", "Real potter wheel on stage", 0u64, dur, "real_stage_wheel", 1920u64, 1080u64, 24u64, 144u64, real_keys)]),
+        video_track("t_bg", "Backdrops", bg_clips),
+        video_track("t_real", "Real pottery footage", real_clips),
         video_track("t_flash", "Flashes", [
             flash_clip("flash_a", 140u64, 240u64, "#ffb547", "#ff2e51", 0.52),
-            flash_clip("flash_b", 2980u64, 220u64, "#f4f1ec", "#ffb547", 0.52),
+            flash_clip("flash_b", 1940u64, 220u64, "#f4f1ec", "#57e6ff", 0.55),
+            flash_clip("flash_c", 3940u64, 220u64, "#f4f1ec", "#6ee7a8", 0.55),
+            flash_clip("flash_d", 4650u64, 180u64, "#ffb547", "#ff2e51", 0.32),
         ]),
-        overlay_track("t_a_top", "Part A tag", [text_clip("c_a_top", "Your content", 140u64, 2750u64, "YOUR CONTENT // 10-MINUTE EDIT", "#57e6ff", 0.0, -478.0, 1.22, fade_keys(2750u64, 2750u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
-        overlay_track("t_a_big", "Real footage", [text_clip("c_a_big", "REAL FOOTAGE.", 120u64, 1900u64, "REAL\nFOOTAGE.", "#f4f1ec", -330.0, -50.0, 3.4, slam_keys(1900u64, -330.0, -50.0, 3.4, 4.8))]),
-        overlay_track("t_a_sub", "Real hands", [text_clip("c_a_sub", "Real hands", 650u64, 1500u64, "REAL HANDS. REAL CLAY.", "#ffb547", -330.0, 170.0, 1.4, kinetic_keys(1500u64, -330.0, 170.0, 1.4, -330.0, 250.0, 1.1))]),
-        overlay_track("t_a_call1", "Callout hand thrown", [text_clip("c_a_call1", "Callout hand thrown", 720u64, 1850u64, "[ HAND-THROWN ]", "#ffb547", 440.0, -210.0, 1.3, kinetic_keys(1850u64, 440.0, -210.0, 1.3, 440.0, -140.0, 0.95))]),
-        overlay_track("t_a_call2", "Callout small batch", [text_clip("c_a_call2", "Callout small batch", 1020u64, 1500u64, "[ SMALL BATCH ]", "#57e6ff", 440.0, -130.0, 1.3, kinetic_keys(1500u64, 440.0, -130.0, 1.3, 440.0, -60.0, 0.95))]),
-        overlay_track("t_b_top", "Part B tag", [text_clip("c_b_top", "AI adds", 3250u64, 2500u64, "AI ADDS // CALLOUTS + 3D ASSETS", "#ffb547", 0.0, -478.0, 1.22, fade_keys(2500u64, 2500u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
-        overlay_track("t_b_big1", "AI adds", [text_clip("c_b_big1", "AI ADDS", 3180u64, 1250u64, "AI ADDS", "#57e6ff", -330.0, -170.0, 3.4, slam_keys(1250u64, -330.0, -170.0, 3.4, 4.8))]),
-        overlay_track("t_b_big2", "Callouts 3D", [text_clip("c_b_big2", "CALLOUTS + 3D.", 3950u64, 1700u64, "CALLOUTS + 3D.", "#f4f1ec", -330.0, -20.0, 2.6, kinetic_keys(1700u64, -330.0, -20.0, 2.6, -330.0, 70.0, 1.3))]),
-        overlay_track("t_b_sub", "Ready to post", [text_clip("c_b_sub", "Ready to post", 4150u64, 1500u64, "READY TO POST IN 10 MINUTES", "#6ee7a8", -330.0, 170.0, 1.35, fade_keys(1500u64, 1500u64, -330.0, 170.0, 1.35, 160u64, 160u64, 1.1))]),
-        overlay_track("t_b_call1", "Callout wheel thrown", [text_clip("c_b_call1", "Callout wheel thrown", 3600u64, 2000u64, "[ WHEEL THROWN ]", "#ffb547", 440.0, -210.0, 1.3, kinetic_keys(2000u64, 440.0, -210.0, 1.3, 440.0, -140.0, 0.95))]),
-        overlay_track("t_b_call2", "Callout 3D asset", [text_clip("c_b_call2", "Callout 3D asset", 4050u64, 1650u64, "[ 3D ASSET: CLAY H ]", "#57e6ff", 440.0, -130.0, 1.3, kinetic_keys(1650u64, 440.0, -130.0, 1.3, 440.0, -60.0, 0.95))]),
+        overlay_track("t_a_top", "Phase A tag", [text_clip("c_a_top", "Your content", 140u64, 1700u64, "YOUR CONTENT // 10-MINUTE EDIT", "#57e6ff", 0.0, -478.0, 1.22, fade_keys(1700u64, 1700u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
+        overlay_track("t_a_big", "Real footage", [text_clip("c_a_big", "REAL FOOTAGE.", 100u64, 1800u64, "REAL\nFOOTAGE.", "#f4f1ec", -330.0, -50.0, 3.4, slam_keys(1800u64, -330.0, -50.0, 3.4, 4.8))]),
+        overlay_track("t_a_sub", "Real hands", [text_clip("c_a_sub", "Real hands", 480u64, 1400u64, "REAL HANDS. REAL CLAY.", "#ffb547", -330.0, 170.0, 1.4, kinetic_keys(1400u64, -330.0, 170.0, 1.4, -330.0, 250.0, 1.1))]),
+        overlay_track("t_a_call1", "Callout hand thrown", [text_clip("c_a_call1", "Callout hand thrown", 420u64, 1380u64, "[ HAND-THROWN ]", "#ffb547", 440.0, -210.0, 1.3, kinetic_keys(1380u64, 440.0, -210.0, 1.3, 440.0, -140.0, 0.95))]),
+        overlay_track("t_a_call2", "Callout small batch", [text_clip("c_a_call2", "Callout small batch", 720u64, 1080u64, "[ SMALL BATCH ]", "#57e6ff", 440.0, -130.0, 1.3, kinetic_keys(1080u64, 440.0, -130.0, 1.3, 440.0, -60.0, 0.95))]),
+        overlay_track("t_b_top", "Phase B tag", [text_clip("c_b_top", "Real pottery", 2140u64, 1700u64, "REAL POTTERY // MORE CLAY", "#ffb547", 0.0, -478.0, 1.22, fade_keys(1700u64, 1700u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
+        overlay_track("t_b_big", "Trimmed by hand", [text_clip("c_b_big", "TRIMMED BY HAND.", 2080u64, 1760u64, "TRIMMED\nBY HAND.", "#f4f1ec", -330.0, -50.0, 3.0, slam_keys(1760u64, -330.0, -50.0, 3.0, 4.4))]),
+        overlay_track("t_b_sub", "More clay", [text_clip("c_b_sub", "More clay more story", 2250u64, 1530u64, "MORE CLAY. MORE STORY.", "#6ee7a8", -330.0, 170.0, 1.35, kinetic_keys(1530u64, -330.0, 170.0, 1.35, -330.0, 250.0, 1.05))]),
+        overlay_track("t_b_call1", "Callout trimmed", [text_clip("c_b_call1", "Callout trimmed by hand", 2300u64, 1450u64, "[ TRIMMED BY HAND ]", "#ffb547", 440.0, -210.0, 1.2, kinetic_keys(1450u64, 440.0, -210.0, 1.2, 440.0, -140.0, 0.9))]),
+        overlay_track("t_b_call2", "Callout ready to glaze", [text_clip("c_b_call2", "Callout ready to glaze", 2640u64, 1110u64, "[ READY TO GLAZE ]", "#57e6ff", 440.0, -130.0, 1.2, kinetic_keys(1110u64, 440.0, -130.0, 1.2, 440.0, -60.0, 0.9))]),
+        overlay_track("t_c_top", "Phase C tag", [text_clip("c_c_top", "AI adds callouts", 4140u64, 1520u64, "AI ADDS // CALLOUTS + 3D ASSETS", "#ffb547", 0.0, -478.0, 1.22, fade_keys(1520u64, 1520u64, 0.0, -478.0, 1.22, 180u64, 180u64, 1.05))]),
+        overlay_track("t_c_big1", "AI adds", [text_clip("c_c_big1", "AI ADDS", 4040u64, 950u64, "AI ADDS", "#57e6ff", -330.0, -170.0, 3.4, slam_keys(950u64, -330.0, -170.0, 3.4, 4.8))]),
+        overlay_track("t_c_big2", "Callouts 3D", [text_clip("c_c_big2", "CALLOUTS + 3D.", 4640u64, 1150u64, "CALLOUTS + 3D.", "#f4f1ec", -330.0, -20.0, 2.6, kinetic_keys(1150u64, -330.0, -20.0, 2.6, -330.0, 70.0, 1.3))]),
+        overlay_track("t_c_sub", "Ready to post", [text_clip("c_c_sub", "Ready to post", 4730u64, 1050u64, "READY TO POST IN 10 MINUTES", "#6ee7a8", -330.0, 170.0, 1.35, fade_keys(1050u64, 1050u64, -330.0, 170.0, 1.35, 160u64, 160u64, 1.1))]),
+        overlay_track("t_c_call1", "Callout glazed fired", [text_clip("c_c_call1", "Callout glazed and fired", 4300u64, 1360u64, "[ GLAZED & FIRED ]", "#ffb547", 440.0, -210.0, 1.25, kinetic_keys(1360u64, 440.0, -210.0, 1.25, 440.0, -140.0, 0.92))]),
+        overlay_track("t_c_call2", "Callout 3D asset", [text_clip("c_c_call2", "Callout 3D asset", 4620u64, 1080u64, "[ 3D ASSET: CLAY H ]", "#57e6ff", 440.0, -130.0, 1.25, kinetic_keys(1080u64, 440.0, -130.0, 1.25, 440.0, -60.0, 0.92))]),
     ]
     Project {
-        name: "05 Real Footage - Callouts and 3D Assets", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
+        name: "05 Real Pottery - Three Clips + Callouts", fps: PROMO_FPS, width: PROMO_W, height: PROMO_H, duration_ms: dur,
         background: "#09060a", background2: "#1c1208", tracks,
         scene: Scene { camera: cam, objects: objs },
     }
@@ -902,7 +932,7 @@ fn creative_brief_content() -> str {
     b.push("Title: CONTENT FACTORY - 3 posts a day, short form video\n")
     b.push("Format: 1920x1080, 30 fps, 40 s, 120 BPM, 8 shots, H.264 + AAC\n")
     b.push("Engine: Blood 0.0.23 Hemocut engine (every frame rendered by render-seq)\n")
-    b.push("Shots: 01 Hook (real human footage on 3D stage -> 10 minute edit) | 02 Stage Hero (screenshot + clay mold) | 03 Keyframe It (timeline zoom, keyframes, callouts + 3D preview) | 04 OpenCode Director (Tap Apply -> 10-minute edit) | 05 Real Footage (wheel footage + callouts + 3D assets) | 06 Content Factory (3 posts a day / short form video) | 07 Export (4K60 zoom click) | 08 End Card (share the repo)\n")
+    b.push("Shots: 01 Hook (real potter footage on 3D stage -> 10 minute edit) | 02 Stage Hero (screenshot + clay mold) | 03 Keyframe It (timeline zoom, keyframes, callouts + 3D preview) | 04 OpenCode Director (Tap Apply -> 10-minute edit) | 05 Real Pottery (wheel + trim + shelves clips + callouts + 3D assets) | 06 Content Factory (3 posts a day / short form video) | 07 Export (4K60 zoom click) | 08 End Card (share the repo)\n")
     b
 }
 
@@ -915,6 +945,7 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     std.sys.Stdio.eprintln("factory: compositing Content Factory UI + stage assets...")
     make_backdrop(media_dir, "backdrop_android", 1u64)?
     make_backdrop(media_dir, "backdrop_amber", 2u64)?
+    make_backdrop(media_dir, "backdrop_teal", 3u64)?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_stage", "desktop-stage.webp")?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_scene", "desktop-scene.webp")?
     make_ui_full(assets_dir, footage_dir, media_dir, "ui_director_plan", "desktop-chat-plan.webp")?
@@ -926,7 +957,9 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     make_mobile_trio(assets_dir, footage_dir, media_dir, "mobile_trio_android", 1u64, "#6ee7a8", "#57e6ff", "#ffb547")?
     std.sys.Stdio.eprintln("factory: compositing real human footage into 3D stage sequences in Blood...")
     make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_man", "real_man", 96u64, 1u64, "#6ee7a8", 1400.0, 540.0)?
-    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_wheel", "real_wheel", 144u64, 2u64, "#ffb547", 1400.0, 540.0)?
+    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_wheel", "real_wheel", 96u64, 2u64, "#ffb547", 1400.0, 540.0)?
+    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_trim", "real_trim", 96u64, 1u64, "#57e6ff", 1400.0, 540.0)?
+    make_real_stage_sequence("$out_dir/rawfootage", media_dir, "real_stage_shelf", "real_shelf", 96u64, 3u64, "#6ee7a8", 1400.0, 540.0)?
 
     std.sys.Stdio.eprintln("factory: writing 8 Content Factory shot projects...")
     write_shot(shots_dir, "01_hook", 4000u64, shot_factory_hook())?
@@ -951,5 +984,5 @@ pub fn build_content(out_dir: str, assets_dir: str, footage_dir: str) needs { st
     write_bytes("$out_dir/creative-brief.md", std.bytes.of_str(creative_brief_content()))?
     std.sys.Stdio.eprintln("factory: synthesizing 40 s soundtrack in Blood...")
     write_soundtrack("$out_dir/soundtrack.wav", 40_000u64)?
-    std.sys.Stdio.eprintln("factory: 12 media sequences/sets, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
+    std.sys.Stdio.eprintln("factory: 15 media sequences/sets, 8 shots, 40 s soundtrack, total 40 s (1200 frames @ 30 fps) ready in $out_dir")
 }

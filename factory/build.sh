@@ -120,7 +120,7 @@ if [ "$PROMO" = "content" ]; then
     echo "==> Extracting real human footage raw frames (ffmpeg codec I/O)"
     raw="$BUILD_DIR/rawfootage"
     mkdir -p "$raw"
-    for spec in "real_man 96" "real_wheel 144"; do
+    for spec in "real_man 96" "real_wheel 96" "real_trim 96" "real_shelf 96"; do
         name="${spec%% *}"
         frames="${spec##* }"
         src="$ROOT/factory/footage/real/$name.mp4"

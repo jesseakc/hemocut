@@ -7,9 +7,9 @@ cards, screenshot plates and 3D objects are composited in Blood.
 
 | Drop | File | Hook | Best slot |
 | --- | --- | --- | --- |
-| 1 | `factory/out/shorts/short-01-content-factory.mp4` | Real potter hands on the wheel full-bleed: `YOUR CONTENT` → `10 MINUTE EDIT` → `CALLOUTS + 3D` / `READY TO POST IN 10 MINUTES`; `ZOOM. KEYFRAME. CUT.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `SHARE THE REPO`. | Morning (8–10 am) |
+| 1 | `factory/out/shorts/short-01-content-factory.mp4` | Real pottery footage full-bleed: hands on the wheel, then hands trimming a pot: `YOUR CONTENT` → `10 MINUTE EDIT` → `CALLOUTS + 3D` / `READY TO POST IN 10 MINUTES`; `ZOOM. KEYFRAME. CUT.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `SHARE THE REPO`. | Morning (8–10 am) |
 | 2 | `factory/out/shorts/short-02-media-favorites.mp4` | `MEDIA FAVORITES` → `STAR IT.` over the real favorites panel; `FILTER IT.` + `KEEP THE BEST.`; end card `SHARE THE REPO`. | Midday (12–2 pm) |
-| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | Real potter showing a glazed vase full-bleed: `ANDROID` → `EDIT BAY` → `10-MINUTE EDIT` / `BLOOD + OPENCODE + 3D`; `MAKE IT MOVE.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
+| 3 | `factory/out/shorts/short-03-android-edit-bay.mp4` | Real pottery footage full-bleed: potter showing a glazed vase, then shelves of finished pottery: `ANDROID` → `EDIT BAY` → `10-MINUTE EDIT` / `BLOOD + OPENCODE + 3D`; `MAKE IT MOVE.` + clay blob pressed into a clay **H**; flying 3D cubes; end card `ANDROID VIDEO EDITOR` + repo. | Evening (6–8 pm) |
 
 Each short also ships a poster at `factory/out/shorts/<name>-poster.png`
 (10.6 s, end card with the repo URL). Landscape companion:
