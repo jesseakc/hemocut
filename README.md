@@ -163,6 +163,22 @@ BLOODCUT_HOST=0.0.0.0 npm start
 
 Open `http://<laptop-lan-ip>:8787` in your phone browser and use **Add to Home Screen / Install app**. The PWA shell works offline, but editing, rendering and the Director need the server reachable. Hemocut v0.1 has **no login** — only bind to your LAN on a network you trust (or put it behind Tailscale/WireGuard). See [docs/phone.md](docs/phone.md).
 
+**Run everything on the phone (Termux, Android arm64):** download the prebuilt
+phone bundle from the [`phone-v0.1` release](https://github.com/jesseakc/hemocut/releases/tag/phone-v0.1)
+(Android arm64 engine + studio + launcher, ~745 KB):
+
+```sh
+# in Termux (F-Droid or GitHub build)
+pkg install -y nodejs ffmpeg curl tar
+mkdir -p ~/hemocut && cd ~/hemocut
+curl -fL -o hemocut-phone-bundle.tar.gz \
+  https://github.com/jesseakc/hemocut/releases/download/phone-v0.1/hemocut-phone-bundle.tar.gz
+tar -xzf hemocut-phone-bundle.tar.gz --strip-components=1
+sh start-hemocut.sh        # → http://127.0.0.1:8787
+```
+
+Then open **http://127.0.0.1:8787** in Chrome and choose **Add to Home screen / Install app**. Keep Termux awake with `termux-wake-lock`; prefer 1080p/720p drafts on-device. Details: [`phone/README.md`](phone/README.md).
+
 ### Connect your OpenCode Go account
 
 Hemocut does not ship with any key or shared account. Use your own OpenCode Go subscription:

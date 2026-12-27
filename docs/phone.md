@@ -30,9 +30,30 @@ Hemocut is built mobile-first: the same PWA is the primary editor, with a touch 
 - Exports are rendered on the server, so closing the phone screen does not cancel a running job (reopen Export to see it again while the job is in memory; finished files remain in `data/projects/<id>/exports/`). 4K60 exports with uploaded video can temporarily use several GB on the **server's** disk for master frames (bounded by `BLOODCUT_MASTER_TMP_BUDGET_MB`, default 6144; cleaned up when the job ends).
 - Keep the server's ffmpeg installed for uploads and exports; without it you can still cut, animate and preview, but media import/export buttons explain what's missing.
 
-## Path B — everything on the phone (experimental)
+## Path B — everything on the phone (Termux, prebuilt bundle)
 
-Two building blocks exist, with different maturity:
+**Fastest on-device launch:** download the [`phone-v0.1` bundle](https://github.com/jesseakc/hemocut/releases/tag/phone-v0.1)
+(Android arm64 `hemocut-engine` + Node studio + launcher, ~745 KB):
+
+```sh
+# Termux from F-Droid or GitHub releases (not Play Store)
+pkg install -y nodejs ffmpeg curl tar
+mkdir -p ~/hemocut && cd ~/hemocut
+curl -fL -o hemocut-phone-bundle.tar.gz \
+  https://github.com/jesseakc/hemocut/releases/download/phone-v0.1/hemocut-phone-bundle.tar.gz
+curl -fL -O https://github.com/jesseakc/hemocut/releases/download/phone-v0.1/SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
+tar -xzf hemocut-phone-bundle.tar.gz --strip-components=1
+sh start-hemocut.sh
+```
+
+Then open **http://127.0.0.1:8787** in Chrome → **Add to Home screen**. Run
+`termux-wake-lock` so Android keeps the server alive; set **1080p/720p 30 fps**
+for drafts on-device. The launcher can also open Chrome for you
+(`termux-open-url`) and installs `nodejs`/`ffmpeg` via `pkg` if missing. See
+[`phone/README.md`](../phone/README.md) for details and LAN options.
+
+The two building blocks behind that bundle, with different maturity:
 
 1. **Blood on Android.** [blood-android](https://github.com/jesseakc/blood-android) documents cross-compiling Blood programs to `android-arm64` with the Android NDK and running the compiler on-device. With the NDK you can build an Android ARM64 engine binary from this repo on a computer (on-device 4K60 exports will be much slower than on a desktop — use 1080p/720p drafts on the phone and keep 4K60 masters for a server):
 
