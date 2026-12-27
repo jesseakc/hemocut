@@ -17,6 +17,12 @@ sh start-hemocut.sh
 Open **http://127.0.0.1:8787** in Chrome on the phone, then use
 **⋮ → Add to Home screen / Install app** for a full-screen PWA icon.
 
+**Prefer a real app icon?** Install the companion
+[`hemocut-0.1.0-android.apk`](https://github.com/jesseakc/hemocut/releases/tag/apk-v0.1)
+(WebView shell, ~105 KB, Android 8+). Open it, tap **Start server in Termux**,
+and it launches the Hemocut editor from the server you just unpacked. See
+[`../android/README.md`](../android/README.md) for details and limits.
+
 - Keep the server alive: pull down the Termux notification and run
   `termux-wake-lock` (and disable battery optimisation for Termux if Android
   kills it in the background).

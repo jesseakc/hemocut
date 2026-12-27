@@ -67,9 +67,30 @@ The two building blocks behind that bundle, with different maturity:
 
 This path is for tinkerers today; expect to report rough edges (and PRs are welcome).
 
-## Path C — native wrapper (roadmap)
+## Path C — Android APK (WebView shell)
 
-- A thin Android wrapper (TWA/WebView or Capacitor-style) around the PWA with an on-device engine via JNI is the intended destination. The native streaming decoding of arbitrary video on-device would need a decoder like MediaCodec in the stack; v0.1 deliberately keeps ffmpeg server-side.
+There is a small native Android APK (`dev.hemocut.app`, ~105 KB, Android 8+)
+that gives Hemocut a real home-screen icon and full-screen WebView:
+
+- Download `hemocut-0.1.0-android.apk` from the
+  [`apk-v0.1` release](https://github.com/jesseakc/hemocut/releases/tag/apk-v0.1)
+  and open it on the phone (allow installing unknown apps), or `adb install -r`.
+- It opens on a setup screen with the server URL (default
+  `http://127.0.0.1:8787`) and a **Start server in Termux** button. With the
+  Termux phone bundle unpacked to `~/hemocut` and `allow-external-apps=true` in
+  `~/.termux/termux.properties`, the button starts the on-device server and
+  connects automatically; otherwise it opens Termux and shows the one command.
+- It also connects to a Path A server on your computer: enter
+  `http://<computer-ip>:8787`.
+- Native file picker for media uploads; export downloads are handed to the
+  system browser. Links to other sites open in the browser.
+
+**Scope:** the APK is a WebView client, not a bundled runtime — Node, ffmpeg,
+the Blood engine and the Director still live in the studio server. The JNI
+"everything inside the APK" version (engine + decoder) is the long-term
+roadmap; v0.1 deliberately keeps ffmpeg server-side. Build and signing details:
+[`../android/README.md`](../android/README.md).
+
 - iPhone: use the PWA; there is no native iOS plan yet.
 
 ## Troubleshooting

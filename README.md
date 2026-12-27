@@ -179,6 +179,8 @@ sh start-hemocut.sh        # → http://127.0.0.1:8787
 
 Then open **http://127.0.0.1:8787** in Chrome and choose **Add to Home screen / Install app**. Keep Termux awake with `termux-wake-lock`; prefer 1080p/720p drafts on-device. Details: [`phone/README.md`](phone/README.md).
 
+**Android APK:** a ~105 KB native WebView shell (`dev.hemocut.app`, Android 8+) is on the [`apk-v0.1` release](https://github.com/jesseakc/hemocut/releases/tag/apk-v0.1). It connects to the on-device Termux server (one-tap **Start server in Termux**) or a LAN server, with a native file picker and home-screen icon. It is a client only — the engine, ffmpeg and Director run server-side. See [`android/README.md`](android/README.md).
+
 ### Connect your OpenCode Go account
 
 Hemocut does not ship with any key or shared account. Use your own OpenCode Go subscription:
