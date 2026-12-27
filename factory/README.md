@@ -14,11 +14,13 @@ into a complete 40-second launch trailer:
     `build/soundtrack.wav`.
 - **Hemocut engine** (`bin/hemocut-engine`): renders every frame with
   `render-seq` (PPM stream on stdout). No frame is drawn by ffmpeg or a browser.
-- **ffmpeg**: codec I/O only — encodes the PPM streams to H.264, concatenates
-  the bar-aligned shots, loud-normalizes and muxes the Blood soundtrack to AAC.
+- **ffmpeg**: codec I/O only — encodes the PPM streams on each shot, then does
+  one final concat + re-encode to a clean, phone-friendly master: H.264
+  **Main@4.0**, yuv420p, CFR 30 fps, no B-frames, `faststart` (`moov` first),
+  plus AAC-LC 48 kHz stereo with loudness normalized to −14 LUFS.
 
-Output: `factory/out/hemocut-promo.mp4` (1920×1080, 30 fps, 40 s) and
-`factory/out/hemocut-promo-poster.png`.
+Output: `factory/out/hemocut-promo.mp4` (1920×1080, 30 fps, 40 s, H.264/AAC,
+~24 MB) and `factory/out/hemocut-promo-poster.png`.
 
 ## Requirements
 

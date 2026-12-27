@@ -33,12 +33,14 @@ and every sound is synthesized in Blood:
   titles, and synthesizes an original 120 BPM synthwave soundtrack (48 kHz
   stereo WAV) — no samples, no external assets.
 - The engine renders all **1,200 frames** (`render-seq`); `ffmpeg` only does
-  codec I/O: H.264 encode, bar-aligned concat, AAC mux.
+  codec I/O: H.264 encode, bar-aligned concat, AAC mux. The final master is
+  H.264 Main@4.0 / yuv420p / CFR 30 fps with no B-frames, `faststart` MP4 and
+  AAC-LC stereo, so it plays in browsers, QuickTime, VLC, iOS and Android.
 - Rebuild it with `bash factory/build.sh` (≈30 s on a 12-core desktop).
 
 Full creative brief, shot list, reusable prompts, and tuning guide:
 [`factory/PROMPT.md`](factory/PROMPT.md) · [`factory/README.md`](factory/README.md).
-Watch/download the MP4 from the [`promo-v1` release](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
+**[▶ Watch / download `hemocut-promo.mp4`](https://github.com/jesseakc/hemocut/releases/download/promo-v1/hemocut-promo.mp4)** (24 MB, 40 s) · [release notes + poster](https://github.com/jesseakc/hemocut/releases/tag/promo-v1).
 
 ## What it does today
 

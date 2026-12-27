@@ -87,9 +87,8 @@ render_shot() {
         < "$BUILD_DIR/$proj" \
         | "$FFMPEG" -hide_banner -loglevel error -y \
             -f image2pipe -vcodec ppm -framerate "$fps" -i pipe:0 \
-            -an -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p \
-            -g 60 -bf 2 -movflags +faststart -r "$fps" \
-            -video_track_timescale 15360 "$out"
+            -an -c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv420p \
+            -g 60 -bf 0 -r "$fps" -video_track_timescale 15360 "$out"
     echo "  rendered $id ($frames frames)"
 }
 
@@ -112,20 +111,32 @@ for p in "${pids[@]}"; do
 done
 
 echo "==> Concatenating shots and muxing the Blood soundtrack"
-: > "$BUILD_DIR/concat.txt"
+# Final master: single re-encode from the per-shot renders through concat so the
+# timeline has clean CFR timestamps with no B-frames. H.264 Main@4.0 yuv420p +
+# AAC-LC stereo + faststart plays in browsers, iOS/Android, QuickTime, VLC, etc.
+inputs=()
+filter=""
+n=0
 while IFS=$'\t' read -r id dur fps w h proj vid; do
     [ "$id" = "id" ] && continue
-    printf "file '%s'\n" "$BUILD_DIR/renders/$id.mp4" >> "$BUILD_DIR/concat.txt"
+    inputs+=(-i "$BUILD_DIR/renders/$id.mp4")
+    filter="${filter}[$n:v:0]"
+    n=$((n + 1))
 done < "$BUILD_DIR/plan.tsv"
+filter="${filter}concat=n=$n:v=1:a=0[v]"
+inputs+=(-i "$BUILD_DIR/soundtrack.wav")
 
 FINAL="$OUT_DIR/hemocut-promo.mp4"
 "$FFMPEG" -hide_banner -loglevel error -y \
-    -f concat -safe 0 -i "$BUILD_DIR/concat.txt" \
-    -i "$BUILD_DIR/soundtrack.wav" \
-    -map 0:v:0 -map 1:a:0 \
-    -c:v copy \
+    "${inputs[@]}" \
+    -filter_complex "$filter" \
+    -map "[v]" -map "$n:a:0" \
+    -c:v libx264 -preset medium -crf 18 -profile:v main -level 4.0 \
+    -pix_fmt yuv420p -r 30 -fps_mode cfr -g 60 -bf 0 -tag:v avc1 \
     -af "loudnorm=I=-14:TP=-1.0:LRA=9,aresample=48000" -c:a aac -b:a 192k -ar 48000 -ac 2 \
-    -shortest -movflags +faststart "$FINAL"
+    -shortest -movflags +faststart \
+    -metadata title="Hemocut - CUT THE NIGHT" \
+    "$FINAL"
 
 POSTER="$OUT_DIR/hemocut-promo-poster.png"
 "$FFMPEG" -hide_banner -loglevel error -y -ss 36.5 -i "$FINAL" -frames:v 1 "$POSTER"
